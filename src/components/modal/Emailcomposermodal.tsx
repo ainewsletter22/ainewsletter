@@ -2611,8 +2611,7 @@ function ComposeStep({
               <button
                 onClick={handleRewriteSubject}
                 disabled={isSubjectRewriting}
-                className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors disabled:opacity-60"
-              >
+                className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-b from-blue-500 via-blue-600 to-indigo-600 px-2 py-2 text-xs font-semibold text-white transition-all hover:from-blue-600 hover:via-indigo-700 hover:to-purple-700 disabled:cursor-not-allowed disabled:opacity-60"              >
                 <img src={aiWriter} className="h-5 w-5" alt="" />
                 {isSubjectRewriting ? "Rewriting..." : "Rewrite"}
               </button>
@@ -3821,7 +3820,7 @@ export function EmailComposerModal({ onClose, prefilled, templateId, brand, draf
       </div>
 
       {/* Content */}
-      <div className="flex-1 overflow-y-auto bg-white mx-auto w-full max-w-4xl shadow-sm relative">
+      <div className="flex-1 overflow-y-auto bg-white mx-auto w-full max-w-6xl shadow-sm relative">
         {step === "compose" ? (
           <ComposeStep
             form={compose}

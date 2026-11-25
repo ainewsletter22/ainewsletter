@@ -177,7 +177,7 @@ export function TemplatesTab({ onSelectTemplate, onCreateBlank }: Props) {
           <button
             key={templateId}
             onClick={() => onSelectTemplate(templateId)}
-            className="shrink-0 w-36 h-36 border border-gray-100 rounded-2xl overflow-hidden bg-gray-50 hover:border-blue-300 hover:shadow-md"
+            className="shrink-0 w-36 h-36 border border-gray-100 rounded-2xl overflow-hidden bg-gray-50 hover:border-blue-300 hover:shadow-md cursor-pointer"
           >
             <TemplateMockup color="#bfdbfe" index={templateId - 1} />
           </button>
@@ -186,8 +186,8 @@ export function TemplatesTab({ onSelectTemplate, onCreateBlank }: Props) {
 
       {/* Stats + search */}
       <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-3">
-          <div className="w-12 h-12 bg-blue-600 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md">
+        <div className="flex items-center gap-2 sm:gap-3  ">
+          <div className="size-8 sm:size-11 shrink-0 bg-blue-600 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md">
             {templates.length}
           </div>
           <div>

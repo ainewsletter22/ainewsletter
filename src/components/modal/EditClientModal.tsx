@@ -109,7 +109,7 @@ export default function EditClientModal({
                 `Update failed: ${serverMessage}`,
                 axiosError?.response?.data || error,
             );
-            setFormError(`${serverMessage}`)
+            setFormError(`Failed to update`)
         } finally {
             setLoading(false);
         }
@@ -218,7 +218,7 @@ export default function EditClientModal({
                     </div>
 
                         {formError &&
-                        <span className="text-sm text-red-600 font-semibold">
+                        <span className="text-sm text-red-500 font-semibold">
                             {formError}
                         </span>
                         }
@@ -226,14 +226,14 @@ export default function EditClientModal({
                         <button
                             type="button"
                             onClick={onClose}
-                            className="px-6 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-50 rounded-lg transition-colors"
+                            className="px-6 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-50 rounded-lg transition-colors cursor-pointer"
                         >
                             Cancel
                         </button>
                         <button
                             type="submit"
                             disabled={loading}
-                            className="px-8 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg text-sm transition-all shadow-md disabled:opacity-50"
+                            className="px-8 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg text-sm transition-all shadow-md cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                             {loading ? "Saving Changes..." : "Save Changes"}
                         </button>

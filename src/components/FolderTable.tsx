@@ -3,6 +3,7 @@ import searchIcon from "../assets/searchIconBAW.svg";
 import editIcon from "../assets/editIcon.svg";
 import viewIcon from "../assets/viewableIcon.svg";
 import deleteIcon from "../assets/trashIcon.svg";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 interface Folder {
     id: number;
@@ -184,42 +185,52 @@ function FolderTable({
                         </tbody>
                     </table>
 
-                    <div className="px-4 py-3 flex items-center justify-between border-t border-gray-100">
-                        <span className="text-sm text-gray-500">
+                    <div className="px-4 py-3 flex flex-wrap sm:flex-nowrap items-center justify-end sm:justify-between gap-3 border-t border-gray-100">
+                        <span className="text-sm text-gray-500 mr-8 sm:mr-0">
                             Showing {(page - 1) * show + 1} to{" "}
                             {Math.min(page * show, filtered.length)} of{" "}
                             {filtered.length} entries
                         </span>
-                        <div className="flex items-center gap-1">
+
+                        <div className="flex items-center justify-end gap-1 w-full sm:w-auto">
                             <button
-                                onClick={() =>
-                                    setPage((p) => Math.max(1, p - 1))
-                                }
+                                onClick={() => setPage((p) => Math.max(1, p - 1))}
                                 disabled={page === 1}
-                                className="px-2 py-1 text-gray-400 hover:text-gray-700 disabled:opacity-30"
+                                className="px-2 py-1 text-gray-400 enabled:hover:text-gray-700 disabled:opacity-30 enabled:cursor-pointer"
                             >
-                                ←
+                                <ChevronLeft size={18} strokeWidth={1.8} />
                             </button>
+
                             {Array.from(
                                 { length: Math.min(totalPages, 6) },
-                                (_, i) => i + 1,
+                                (_, i) => {
+                                    let startPage = Math.max(
+                                        1,
+                                        Math.min(page - 2, totalPages - 5)
+                                    );
+
+                                    return startPage + i;
+                                }
                             ).map((p) => (
                                 <button
                                     key={p}
                                     onClick={() => setPage(p)}
-                                    className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${p === page ? "bg-blue-600 text-white" : "text-gray-500 hover:bg-gray-100"}`}
+                                    className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+                                        p === page
+                                            ? "bg-blue-600 text-white"
+                                            : "text-gray-500 hover:bg-gray-100"
+                                    }`}
                                 >
                                     {p}
                                 </button>
                             ))}
+
                             <button
-                                onClick={() =>
-                                    setPage((p) => Math.min(totalPages, p + 1))
-                                }
+                                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                                 disabled={page === totalPages}
-                                className="px-2 py-1 text-gray-400 hover:text-gray-700 disabled:opacity-30"
+                                className="px-2 py-1 text-gray-400 enabled:hover:text-gray-700 disabled:opacity-30 enabled:cursor-pointer"
                             >
-                                →
+                                <ChevronRight size={18} strokeWidth={1.8} />
                             </button>
                         </div>
                     </div>

@@ -10,7 +10,7 @@ function ImportSuccessModal({ count, onClose }: { count: number; onClose: () => 
           <div className="flex justify-center mb-6 w-20 h-20 relative bg-blue-100 rounded-full ">
             <img src={importSuccess} alt="Success" className="scale-125 absolute " />
           </div>
-          <h3 className="text-xl font-bold text-gray-900 mb-2">Contacts Have Been<br />Imported Successfully.</h3>
+          <h3 className="text-xl font-bold text-gray-900 mb-2">Contact(s) <br />Added Successfully.</h3>
           <p className="text-sm text-gray-500">Imported A Total Of {count.toLocaleString()} Contacts Into The System.</p>
         </div>
       </div>

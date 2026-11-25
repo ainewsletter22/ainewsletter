@@ -27,9 +27,9 @@ interface Folder {
     createdDate: string;
 }
 
-type ImportFlow = "idle" | "step1" | "file" | "paste" | "review" | "success";
+type ImportFlow = "idle" | "step1" | "file" | "paste" | "manual" | "review" | "success";
 
-type ImportSource = "file" | "paste" | null;
+type ImportSource = "file" | "paste" | "manual" | null;
 
 function mapSavedClient(c: SavedClientRecord): ManagedClient {
     return {
@@ -238,7 +238,6 @@ export default function ManageClients() {
             if (!createdId) throw new Error("Failed to get created client id");
 
             // Refresh UI and close modal only on success
-            showToast("Client added")
             fetchClients(selectedFolder.id);
             setFolders((prev) =>
                 prev.map((folder) =>
@@ -252,6 +251,8 @@ export default function ManageClients() {
                     ? { ...folder, totalClients: folder.totalClients + 1 }
                     : folder,
             );
+            setImportCount(1)
+            setImportFlow("success");
             setShowAddClient(false);
             setClientError("");
         } catch (error) {
@@ -521,6 +522,18 @@ export default function ManageClients() {
                         setImportSource(step);
                         setImportFlow(step);
                     }}
+                />
+            )}
+            {importFlow === "manual" && (
+                <AddClientModal
+                    onClose={() => {
+                        setImportFlow("idle");
+                        // setImportSource(null);
+                        setImportData(null);
+                        setIsImporting(false);
+                    }} 
+                    onAdd={handleAddClient}
+                    error={clientError}
                 />
             )}
             {importFlow === "file" && (

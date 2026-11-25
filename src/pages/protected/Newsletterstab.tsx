@@ -1,10 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, Fragment } from "react";
 import type { Newsletter, NewsletterStatus } from "../../types/Types";
 import searchIcon from "../../assets/searchIconBAW.svg";
 import stars from "../../assets/stars.svg";
 import copyIcon from "../../assets/copyIcon.svg";
 import { campaignService } from "../../services/campaignService";
 import { broadcastService } from "../../services/broadcastService";
+import {ChevronLeft, ChevronRight} from "lucide-react"
 
 const STATUS_STYLES: Record<NewsletterStatus, string> = {
   Complete: "text-[#3A7D44] bg-[rgba(58,125,68,38%)]",
@@ -26,8 +27,8 @@ interface Props {
 function UpgradeBanner() {
   return (
     <div className="w-fit mx-auto my-5 flex items-center gap-3 bg-gray-900 text-white rounded-full shadow-xl overflow-hidden">
-      <span className="text-sm py-3 px-5">Want to send Unlimited Emails?</span>
-      <button className="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold py-3 px-5 transition-colors rounded-full">
+      <span className="text-xs text-center sm:text-sm p-2 sm:py-3 sm:px-5">Want to send Unlimited Emails?</span>
+      <button className="bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold p-2 sm:py-3 sm:px-5 transition-colors rounded-full">
         Upgrade To Members Area
       </button>
     </div>
@@ -285,7 +286,7 @@ export function NewslettersTab({ onSendNew, onViewReport, onPreview, onDuplicate
 
       {/* Pagination */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-between mt-4">
+        <div className="flex items-center justify-between mt-4 flex-wrap gap-y-2">
           <p className="text-sm text-gray-500">
             Showing {(currentPage - 1) * itemsPerPage + 1} to {Math.min(currentPage * itemsPerPage, filtered.length)} of {filtered.length} results
           </p>
@@ -293,29 +294,36 @@ export function NewslettersTab({ onSendNew, onViewReport, onPreview, onDuplicate
             <button
               onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
               disabled={currentPage === 1}
-              className="px-3 py-1.5 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="py-1.5 text-sm border border-gray-300 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed enabled:cursor-pointer enabled:hover:bg-gray-200 transition-colors"
             >
-              Previous
+              <ChevronLeft size={20} strokeWidth={1.8}/>
             </button>
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
-              <button
-                key={page}
-                onClick={() => setCurrentPage(page)}
-                className={`px-3 py-1.5 text-sm border rounded-lg ${
-                  currentPage === page
-                    ? "bg-blue-600 text-white border-blue-600"
-                    : "border-gray-300 hover:bg-gray-50"
-                }`}
-              >
-                {page}
-              </button>
+            {Array.from({ length: totalPages }, (_, i) => i + 1)
+            .filter(page => page === 1 || page === totalPages || Math.abs(page - currentPage) <= 1 )
+            .map((page, index, visible) => (
+              <Fragment key={page}>
+                {index > 0 && page - visible[index - 1] > 1 && (
+                <span className="px-1 text-sm text-gray-400">...</span>
+                )}
+                <button
+                  key={page}
+                  onClick={() => setCurrentPage(page)}
+                  className={`px-3 py-1.5 text-sm border rounded-lg ${
+                    currentPage === page
+                      ? "bg-blue-600 text-white border-blue-600"
+                      : "border-gray-300 hover:bg-gray-50 cursor-pointer hover:bg-gray-200 transition-colors"
+                  }`}
+                >
+                  {page}
+                </button>
+              </Fragment>
             ))}
             <button
               onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
               disabled={currentPage === totalPages}
-              className="px-3 py-1.5 text-sm border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="py-1.5 text-sm border border-gray-300 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed enabled:cursor-pointer enabled:hover:bg-gray-200 transition-colors"
             >
-              Next
+              <ChevronRight size={20} strokeWidth={1.8}/>
             </button>
           </div>
         </div>
