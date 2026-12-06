@@ -2,7 +2,6 @@ import { useState, useEffect, useRef, useCallback, memo, type ReactNode, type Ch
 import type { ComposeForm, ConfirmForm, ComposerAttachment, TemplateLayoutBlock, Brand } from "../../types/Types";
 import type { Category } from "../../types/domain";
 import { useAuthStore } from "../../store/useAuthStore";
-import { lookupService, type LookupItem } from "../../services/lookupService";
 import { aiWriterService } from "../../services/aiWriterService";
 import { composerWorkflowService } from "../../services/composerWorkflowService";
 import { brandService } from "../../services/brandService";
@@ -14,13 +13,14 @@ import { appendFooterToEmail, generateEmailFooter } from "../../utils/emailFoote
 import { useParams } from "react-router-dom";
 import { ComposerRichTextEditor, type ComposerEditorHandle } from "./composer-tiptap/ComposerRichTextEditor";
 import { ComposerToolbar } from "./composer-tiptap/ComposerToolbar";
+import { AiChatPanel } from "./AiChatPanel";
 import { useAiWriterBridge } from "./composer-tiptap/useAiWriterBridge";
 import { EmailTemplateSnapshot } from "../Emailtemplatesnapshot";
 import addFile from "../../assets/addFile.png"
 import addImage from "../../assets/addImage.png"
 import defaultLogo from "../../assets/mainLogo.png"
 import aiWriter from "../../assets/aiWriter.png"
-import aiWriterBlue from "../../assets/aiWriterBlue.png"
+import { X, Upload } from "lucide-react";
 
 // ─── Editor engine ────────────────────────────────────────────────────────
 // The editor is TipTap (see ./composer-tiptap), not Quill. Quill was removed
@@ -58,6 +58,8 @@ interface Props {
     attachments?: any[];
     footer?: string;
     address?: string;
+    name?: string;
+    from?: string;
   };
   templateId?: number;
   brand?: Brand | null;
@@ -442,7 +444,7 @@ function safeBuildTemplateLayout(templateId?: number, aiResult?: Record<string, 
 // HTML outside an active Quill instance — read-only previews, the sent email
 // itself — needs this restored explicitly, and needs it as an actual inline
 // style for the sent email (email clients ignore stylesheets/utility classes).
-const RICH_TEXT_DISPLAY_CLASS = "[&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:my-1 [&_blockquote]:border-l-4 [&_blockquote]:border-slate-200 [&_blockquote]:pl-3 [&_blockquote]:text-slate-500";
+const RICH_TEXT_DISPLAY_CLASS = "[&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:my-1 [&_blockquote]:border-l-4 [&_blockquote]:border-slate-200 [&_blockquote]:pl-3 [&_blockquote]:text-slate-500 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:text-2xl [&_h2]:font-bold [&_h3]:text-xl [&_h3]:font-semibold [&_h4]:text-lg [&_h4]:font-semibold [&_h5]:text-base [&_h5]:font-semibold [&_h6]:text-sm [&_h6]:font-semibold";
 const RICH_TEXT_EMAIL_STYLE = "ul{list-style:disc;padding-left:1.25em;margin:8px 0;}ol{list-style:decimal;padding-left:1.25em;margin:8px 0;}li{margin:2px 0;}blockquote{border-left:4px solid #e2e8f0;padding-left:12px;color:#64748b;margin:8px 0;}";
 
 // Default width (as a % of the editor) newly-inserted blank-template images
@@ -469,19 +471,19 @@ function buildLayoutHtml(blocks: TemplateLayoutBlock[], templateId?: number | nu
 
   const renderHeadline = () => {
     if (!headlineBlock || headlineBlock.removed || !headlineBlock.text) return "";
-    return `<div style="margin:24px 0 0 0;text-align:center;font-size:24px;font-weight:bold;line-height:1.2;color:#1e293b;">${headlineBlock.text}</div>`;
+    return `<div style="margin:24px 0 0 0;text-align:center;font-size:22px;font-weight:800;letter-spacing:-0.01em;line-height:1.3;color:#0f172a;">${headlineBlock.text}</div>`;
   };
 
   const renderBody = () => {
     return bodyBlocksOrdered.map(b => {
       if (b.removed || !b.text) return "";
-      return `<div style="margin:12px 0;text-align:center;font-size:14px;line-height:1.5;color:#475569;">${b.text}</div>`;
+      return `<div style="margin:12px 0;text-align:center;font-size:12px;line-height:1.5;color:#94a3b8;">${b.text}</div>`;
     }).join("");
   };
 
   const renderFooter = () => {
     if (!footerBlock || footerBlock.removed || !footerBlock.text) return "";
-    return `<div style="margin-top:24px;padding-top:16px;border-top:1px solid #f1f5f9;background-color:#f8fafc;text-align:center;font-size:12px;line-height:1.25;color:#94a3b8;">${footerBlock.text}</div>`;
+    return `<div style="margin:24px 16px 16px 16px;padding:20px 24px;border-radius:16px;background-color:#f3f7fd;text-align:center;font-size:11px;line-height:1.5;color:#64748b;">${footerBlock.text}</div>`;
   };
 
   // ─── Bulletproof cropped image for email clients ──────────────────────────
@@ -530,11 +532,11 @@ function buildLayoutHtml(blocks: TemplateLayoutBlock[], templateId?: number | nu
   switch (templateId) {
     // Hero banner
     case 1:
-      return `<style>${RICH_TEXT_EMAIL_STYLE}</style><div style="${contentStyle}border-radius:30px;border:1px solid #e2e8f0;background-color:#f8fafc;padding:12px;"><div style="border-radius:24px;border:1px solid #e2e8f0;background-color:#ffffff;overflow:hidden;">${renderImage(imageBlocks[0], "height:224px;")}<div style="padding:24px 24px 8px 24px;">${renderHeadline()}<div style="margin-top:16px;">${renderBody()}</div></div>${renderFooter()}</div></div>`;
+      return `<style>${RICH_TEXT_EMAIL_STYLE}</style><div style="${contentStyle}background-color:#ffffff;"><div style="border-radius:12px;background-color:#ffffff;overflow:hidden;">${renderImage(imageBlocks[0], "height:224px;")}<div style="padding:24px 24px 8px 24px;">${renderHeadline()}<div style="margin-top:16px;">${renderBody()}</div></div>${renderFooter()}</div></div>`;
 
     // Portrait-focused
     case 2:
-      return `<style>${RICH_TEXT_EMAIL_STYLE}</style><div style="${contentStyle}border-radius:30px;border:1px solid #e2e8f0;background-color:#f8fafc;padding:12px;"><div style="border-radius:24px;border:1px solid #e2e8f0;background-color:#ffffff;overflow:hidden;"><div style="padding:24px 24px 8px 24px;">${renderHeadline()}<div style="margin-top:16px;">${renderBody()}</div>${renderImage(imageBlocks[0], "margin-top:16px;height:224px;")}</div>${renderFooter()}</div></div>`;
+      return `<style>${RICH_TEXT_EMAIL_STYLE}</style><div style="${contentStyle}background-color:#ffffff;"><div style="border-radius:12px;background-color:#ffffff;overflow:hidden;"><div style="padding:24px 24px 8px 24px;">${renderHeadline()}<div style="margin-top:16px;">${renderBody()}</div>${renderImage(imageBlocks[0], "margin-top:16px;height:224px;")}</div>${renderFooter()}</div></div>`;
 
     // Split image
     case 3: {
@@ -545,7 +547,7 @@ function buildLayoutHtml(blocks: TemplateLayoutBlock[], templateId?: number | nu
       } else if (visible.length >= 2) {
         imagesHtml = `<table style="margin-top:24px;width:100%;border-collapse:collapse;"><tr><td style="width:50%;padding:0 6px 0 0;vertical-align:top;">${renderImage(imageBlocks[0], "height:144px;")}</td><td style="width:50%;padding:0 0 0 6px;vertical-align:top;">${renderImage(imageBlocks[1], "height:144px;")}</td></tr></table>`;
       }
-      return `<style>${RICH_TEXT_EMAIL_STYLE}</style><div style="${contentStyle}border-radius:30px;border:1px solid #e2e8f0;background-color:#f8fafc;padding:12px;"><div style="border-radius:24px;border:1px solid #e2e8f0;background-color:#ffffff;overflow:hidden;"><div style="padding:24px 24px 8px 24px;">${renderHeadline()}<div style="margin-top:16px;">${renderBody()}</div>${imagesHtml}</div>${renderFooter()}</div></div>`;
+      return `<style>${RICH_TEXT_EMAIL_STYLE}</style><div style="${contentStyle}background-color:#ffffff;"><div style="border-radius:12px;background-color:#ffffff;overflow:hidden;"><div style="padding:24px 24px 8px 24px;">${renderHeadline()}<div style="margin-top:16px;">${renderBody()}</div>${imagesHtml}</div>${renderFooter()}</div></div>`;
     }
 
     // Three-card
@@ -560,17 +562,17 @@ function buildLayoutHtml(blocks: TemplateLayoutBlock[], templateId?: number | nu
       } else if (visible.length >= 3) {
         imagesHtml = `<table style="margin-top:24px;width:100%;border-collapse:collapse;"><tr><td style="width:33.33%;padding:0 5px 0 0;vertical-align:top;"><div style="${cardStyle}">${renderImage(imageBlocks[0])}</div></td><td style="width:33.33%;padding:0 5px;vertical-align:top;"><div style="${cardStyle}">${renderImage(imageBlocks[1])}</div></td><td style="width:33.33%;padding:0 0 0 5px;vertical-align:top;"><div style="${cardStyle}">${renderImage(imageBlocks[2])}</div></td></tr></table>`;
       }
-      return `<style>${RICH_TEXT_EMAIL_STYLE}</style><div style="${contentStyle}border-radius:30px;border:1px solid #e2e8f0;background-color:#f8fafc;padding:12px;"><div style="border-radius:24px;border:1px solid #e2e8f0;background-color:#ffffff;overflow:hidden;"><div style="padding:24px 24px 8px 24px;">${renderHeadline()}<div style="margin-top:16px;">${renderBody()}</div>${imagesHtml}</div>${renderFooter()}</div></div>`;
+      return `<style>${RICH_TEXT_EMAIL_STYLE}</style><div style="${contentStyle}background-color:#ffffff;"><div style="border-radius:12px;background-color:#ffffff;overflow:hidden;"><div style="padding:24px 24px 8px 24px;">${renderHeadline()}<div style="margin-top:16px;">${renderBody()}</div>${imagesHtml}</div>${renderFooter()}</div></div>`;
     }
 
     // Landscape spotlight (text / image / text)
     case 5: {
       const [top, bottom] = bodyBlocksOrdered;
-      return `<style>${RICH_TEXT_EMAIL_STYLE}</style><div style="${contentStyle}border-radius:30px;border:1px solid #e2e8f0;background-color:#f8fafc;padding:12px;"><div style="border-radius:24px;border:1px solid #e2e8f0;background-color:#ffffff;overflow:hidden;"><div style="padding:24px 24px 8px 24px;">${renderHeadline()}<div style="margin-top:16px;text-align:center;font-size:14px;line-height:1.5;color:#475569;">${top?.text || ""}</div>${renderImage(imageBlocks[0], "margin-top:20px;height:176px;")}<div style="margin-top:20px;text-align:center;font-size:14px;line-height:1.5;color:#475569;">${bottom?.text || ""}</div></div>${renderFooter()}</div></div>`;
+      return `<style>${RICH_TEXT_EMAIL_STYLE}</style><div style="${contentStyle}background-color:#ffffff;"><div style="border-radius:12px;background-color:#ffffff;overflow:hidden;"><div style="padding:24px 24px 8px 24px;">${renderHeadline()}<div style="margin-top:16px;text-align:center;font-size:12px;line-height:1.5;color:#94a3b8;">${top?.text || ""}</div>${renderImage(imageBlocks[0], "margin-top:20px;height:176px;")}<div style="margin-top:20px;text-align:center;font-size:12px;line-height:1.5;color:#94a3b8;">${bottom?.text || ""}</div></div>${renderFooter()}</div></div>`;
     }
 
     default:
-      return `<style>${RICH_TEXT_EMAIL_STYLE}</style><div style="${contentStyle}border-radius:30px;border:1px solid #e2e8f0;background-color:#f8fafc;padding:12px;"><div style="border-radius:24px;border:1px solid #e2e8f0;background-color:#ffffff;overflow:hidden;"><div style="padding:24px 24px 8px 24px;">${renderHeadline()}<div style="margin-top:16px;">${renderBody()}</div>${renderImage(imageBlocks[0], "margin-top:24px;height:176px;")}</div>${renderFooter()}</div></div>`;
+      return `<style>${RICH_TEXT_EMAIL_STYLE}</style><div style="${contentStyle}background-color:#ffffff;"><div style="border-radius:12px;background-color:#ffffff;overflow:hidden;"><div style="padding:24px 24px 8px 24px;">${renderHeadline()}<div style="margin-top:16px;">${renderBody()}</div>${renderImage(imageBlocks[0], "margin-top:24px;height:176px;")}</div>${renderFooter()}</div></div>`;
   }
 }
 
@@ -618,7 +620,7 @@ const EditableTextBlock = memo(function EditableTextBlock({
 
   return (
     <div
-      className={`rounded-xl transition-shadow ${isActive ? "ring-2 ring-blue-400 ring-offset-1" : "hover:ring-1 hover:ring-slate-200"}`}
+      className="rounded-xl transition-shadow"
     >
       <ComposerRichTextEditor
         ref={handleRef}
@@ -669,12 +671,12 @@ const Shell = ({
   footer: ReactNode;
   attachments: ReactNode;
 }) => (
-  <div className="rounded-[30px] border border-slate-200 bg-slate-50 p-3 shadow-[0_20px_70px_-36px_rgba(15,23,42,0.35)]">
-    <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white">
-      {children}
-      {footer}
-      {attachments}
-    </div>
+  // Design: flat white email, no outer mounting frame. The footer sits inside
+  // as its own soft light-blue card (see renderFooterBar), not a full-bleed bar.
+  <div className="overflow-hidden rounded-xl bg-white">
+    {children}
+    <div className="px-4 pb-4">{footer}</div>
+    {attachments && <div className="px-4 pb-4">{attachments}</div>}
   </div>
 );
 
@@ -742,7 +744,7 @@ function TemplatePreviewCanvas({
       <button
         type="button"
         onClick={() => onSelectBlock?.(blockId)}
-        className={`block w-full cursor-text text-left ${isActive ? "rounded-2xl ring-2 ring-blue-400 ring-offset-1" : ""} ${className}`}
+        className={`block w-full cursor-text text-left ${className}`}
       >
         {content}
       </button>
@@ -784,7 +786,7 @@ function TemplatePreviewCanvas({
       // visual placeholder. Restoring happens from the ImageSlotInput panel
       // that opens once selected.
       return (
-        <div className="flex h-full w-full flex-col items-center justify-center gap-1 rounded-2xl border border-dashed border-slate-300 bg-slate-50 text-xs text-slate-400">
+        <div className="flex h-full w-full flex-col items-center justify-center gap-1 rounded-2xl bg-slate-50 text-xs text-slate-400">
           <span>Image slot removed</span>
           <span className="font-medium text-blue-600">Click to add back</span>
         </div>
@@ -824,7 +826,7 @@ function TemplatePreviewCanvas({
     }
 
     return (
-      <div className="flex h-full w-full items-center justify-center rounded-2xl border border-dashed border-slate-300 text-sm text-slate-500">
+      <div className="flex h-full w-full items-center justify-center rounded-2xl text-sm text-slate-500">
         Add an image
       </div>
     );
@@ -858,7 +860,7 @@ function TemplatePreviewCanvas({
             // After restoring, also activate this block so it gets focus
             onActivateBlock?.(block.id);
           }}
-          className="flex w-full flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-xs text-slate-400"
+          className="flex w-full flex-col items-center justify-center gap-1 rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-400"
         >
           <span>{block.label} removed</span>
           <span className="font-medium text-blue-600">Click to add back</span>
@@ -890,10 +892,10 @@ function TemplatePreviewCanvas({
     <div className="space-y-3">
       {bodyBlocks.length > 0 ? bodyBlocks.map((block) => (
         <div key={block.id}>
-          {renderEditableText(block, "text-sm leading-6 text-slate-600 text-center", undefined, onSelectionChange, onActivateBlock)}
+          {renderEditableText(block, "text-xs leading-5 text-slate-400 text-center", undefined, onSelectionChange, onActivateBlock)}
         </div>
       )) : (
-        <p className="text-sm leading-6 text-slate-600 text-center">Add your supporting text</p>
+        <p className="text-xs leading-5 text-slate-400 text-center">Add your supporting text</p>
       )}
     </div>
   );
@@ -902,7 +904,7 @@ function TemplatePreviewCanvas({
     <div className="mt-6">
       {renderEditableText(
         blocks.find((block) => block.role === "headline"),
-        "text-2xl font-bold leading-snug text-slate-900 text-center",
+        "text-[22px] font-extrabold leading-snug tracking-tight text-slate-900 text-center",
         "Add your headline",
         onSelectionChange,
         onActivateBlock
@@ -913,8 +915,8 @@ function TemplatePreviewCanvas({
   // Footer is disclaimer/contact copy, not a call-to-action — keep it quiet
   // and small like a real unsubscribe/copyright line, not a blue button.
   const renderFooterBar = (onSelectionChange?: (blockId: string, handle: ComposerEditorHandle, selectedText: string) => void) => (
-    <div className="mt-6 border-t border-slate-100 bg-slate-50 px-6 py-4 text-center">
-      {renderEditableText(blocks.find((block) => block.role === "footer"), "text-xs leading-5 text-slate-400 text-center", "Add your footer", onSelectionChange, onActivateBlock)}
+    <div className="mt-6 rounded-2xl bg-[#f3f7fd] px-6 py-5 text-center">
+      {renderEditableText(blocks.find((block) => block.role === "footer"), "text-[11px] leading-5 text-slate-500 text-center", "Add your footer", onSelectionChange, onActivateBlock)}
       {/* Append compulsory footer (non-editable) */}
       {footerHtml && (
         <div
@@ -1033,23 +1035,23 @@ function TemplatePreviewCanvas({
                 if (visibleImages.length === 1) {
                   return (
                     <div className="flex justify-center">
-                      {renderImageSlot(visibleImages[0], "rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm h-36 overflow-hidden sm:h-36 max-w-sm")}
+                      {renderImageSlot(visibleImages[0], "rounded-xl h-36 overflow-hidden sm:h-40 max-w-sm")}
                     </div>
                   );
                 }
                 if (visibleImages.length === 2) {
                   return (
                     <div className="grid grid-cols-2 gap-2.5">
-                      {renderImageSlot(imageBlocks[0], "rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm h-36 overflow-hidden sm:h-36")}
-                      {renderImageSlot(imageBlocks[1], "rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm h-36 overflow-hidden sm:h-36")}
+                      {renderImageSlot(imageBlocks[0], "rounded-xl h-36 overflow-hidden sm:h-40")}
+                      {renderImageSlot(imageBlocks[1], "rounded-xl h-36 overflow-hidden sm:h-40")}
                     </div>
                   );
                 }
                 return (
                   <div className="grid grid-cols-3 gap-2.5">
-                      {renderImageSlot(imageBlocks[0], "rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm h-36 overflow-hidden sm:h-36")}
-                      {renderImageSlot(imageBlocks[1], "rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm h-36 overflow-hidden sm:h-36")}
-                      {renderImageSlot(imageBlocks[2], "rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm h-36 overflow-hidden sm:h-36")}
+                      {renderImageSlot(imageBlocks[0], "rounded-xl h-36 overflow-hidden sm:h-40")}
+                      {renderImageSlot(imageBlocks[1], "rounded-xl h-36 overflow-hidden sm:h-40")}
+                      {renderImageSlot(imageBlocks[2], "rounded-xl h-36 overflow-hidden sm:h-40")}
                   </div>
                 );
               })()}
@@ -1066,11 +1068,11 @@ function TemplatePreviewCanvas({
           <div className="px-6 pb-2">
             {renderHeadline(onSelectionChange)}
             <div className="mt-4">
-              {renderEditableText(bodyBlocks[0], "text-sm leading-6 text-slate-600 text-center", undefined, onSelectionChange, onActivateBlock)}
+              {renderEditableText(bodyBlocks[0], "text-xs leading-5 text-slate-400 text-center", undefined, onSelectionChange, onActivateBlock)}
             </div>
             {renderImageSlot(imageBlocks[0], "mt-5 h-44 overflow-hidden rounded-2xl", "h-full w-full")}
             <div className="mt-5">
-              {renderEditableText(bodyBlocks[1], "text-sm leading-6 text-slate-600 text-center", undefined, onSelectionChange, onActivateBlock)}
+              {renderEditableText(bodyBlocks[1], "text-xs leading-5 text-slate-400 text-center", undefined, onSelectionChange, onActivateBlock)}
             </div>
           </div>
         </Shell>
@@ -1170,99 +1172,6 @@ function Draggable({ children, initialPosition = { x: 0, y: 0 }, className = "" 
   );
 }
 
-// ─── AI Writer Popup ──────────────────────────────────────────────────────────
-
-function AIWriterPopup({
-  onClose,
-  selectedWriterId,
-  onSelectWriter,
-  prompt,
-  onPromptChange,
-  onGenerate,
-  isRewriting,
-}: {
-  onClose: () => void;
-  selectedWriterId: number | null;
-  onSelectWriter: (value: number | null) => void;
-  prompt: string;
-  onPromptChange: (value: string) => void;
-  onGenerate: () => void;
-  isRewriting?: boolean;
-}) {
-  const [writerOptions, setWriterOptions] = useState<LookupItem[]>([]);
-
-  useEffect(() => {
-    let isMounted = true;
-
-    const loadOptions = async () => {
-      try {
-        const options = await lookupService.getAIWriterDropdowns();
-        if (!isMounted) return;
-        setWriterOptions(options);
-        if (options.length > 0 && (selectedWriterId === null || !options.some(option => option.id === selectedWriterId))) {
-          onSelectWriter(options[0].id);
-        }
-      } catch (error) {
-        console.error("Failed to load AI writer dropdown options:", error);
-        if (isMounted) {
-          setWriterOptions([]);
-        }
-      }
-    };
-
-    void loadOptions();
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  return (
-    <div
-      className="w-140 bg-white rounded-2xl shadow-2xl border border-gray-100 p-3 z-10"
-    >
-      <div className="flex items-center justify-between mb-3 cursor-move">
-        <span className="text-xs font-semibold text-gray-500">AI Writer (drag to move)</span>
-        <button onClick={onClose} className="w-6 h-6 bg-white border border-gray-200 rounded-full text-gray-500 text-xs flex items-center justify-center hover:bg-gray-50">✕</button>
-      </div>
-        <div className="flex items-center gap-3">
-        <div className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 min-w-55">
-          <select
-            className="w-full bg-transparent text-sm font-medium text-gray-700 focus:outline-none"
-            value={selectedWriterId ?? ""}
-            onChange={(e) => onSelectWriter(Number(e.target.value))}
-            disabled={writerOptions.length === 0}
-          >
-            {writerOptions.length === 0 ? (
-              <option value="">A.I Writer</option>
-            ) : (
-              writerOptions.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.name}
-                </option>
-              ))
-            )}
-          </select>
-        </div>
-        <input
-          className="flex-1 text-sm text-gray-700 bg-transparent focus:outline-none placeholder-gray-400"
-          placeholder="Paste text to rewrite"
-          value={prompt}
-          onChange={e => onPromptChange(e.target.value)}
-        />
-        <button
-          onClick={onGenerate}
-          disabled={isRewriting}
-          onMouseDown={(e) => e.preventDefault()} // Prevent focus stealing
-          className="w-8 h-8 bg-blue-200 rounded-full flex items-center justify-center hover:bg-blue-300 transition-colors disabled:opacity-60"
-        >
-         <img src={aiWriterBlue} className="h-5 w-5" alt="" />
-        </button>
-      </div>
-    </div>
-  );
-}
-
 function ImageSlotInput({
   block,
   onCommit,
@@ -1270,8 +1179,7 @@ function ImageSlotInput({
   uploading,
   uploadError,
   onStyleChange,
-  onRemove,
-  onCommitCrop
+  onCommitCrop,
 }: {
   block: TemplateLayoutBlock;
   onCommit: (value: string) => void;
@@ -1279,7 +1187,6 @@ function ImageSlotInput({
   uploading: boolean;
   uploadError: string;
   onStyleChange: (updates: Partial<TemplateLayoutBlock>) => void;
-  onRemove: () => void;
   onCommitCrop?: () => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -1291,8 +1198,15 @@ function ImageSlotInput({
     }
   }, [block.imageUrl]);
 
+  const fieldClass =
+    "w-full rounded-xl border border-transparent bg-[#eef4fd] px-4 py-3 text-sm font-medium text-[#2f6fdc] placeholder:text-slate-400 focus:border-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-200";
+
+  const labelClass = "text-sm font-medium text-slate-800";
+  const valueClass = "mt-2 block text-xs text-slate-300";
+  const sliderClass = "mt-2 h-1 w-full cursor-pointer accent-[#2f6fdc]";
+
   return (
-    <div className="space-y-3">
+    <div className="space-y-5">
       <input
         ref={inputRef}
         type="text"
@@ -1300,7 +1214,7 @@ function ImageSlotInput({
         spellCheck={false}
         inputMode="text"
         aria-label={block.placeholder || "Paste an image URL"}
-        className="relative w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+        className={fieldClass}
         defaultValue={block.imageUrl || ""}
         onBlur={(event) => onCommit(event.currentTarget.value)}
         onMouseDown={(event) => event.stopPropagation()}
@@ -1308,79 +1222,87 @@ function ImageSlotInput({
         placeholder={block.placeholder || "Paste an image URL"}
       />
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-4">
         <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={onUpload} />
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-gray-50"
+          className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#2f6fdc] px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-[#2860c4]"
         >
-          {uploading ? "Uploading..." : "Upload image"}
+          <Upload className="h-4 w-4" strokeWidth={1.75} />
+          {uploading ? "Uploading..." : "Upload Image"}
         </button>
-        <span className="text-xs text-slate-500">Use a local file or paste a URL.</span>
+        <span className="text-sm text-slate-300">Use a local file or paste a URL.</span>
       </div>
 
       {uploadError ? <p className="text-xs text-red-600">{uploadError}</p> : null}
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="text-xs font-medium text-slate-600">
-          <span className="mb-1 block">Preview width</span>
+      <div className="grid gap-6 sm:grid-cols-2">
+        <label className="block">
+          <span className={labelClass}>Preview width</span>
           <input
             type="range"
             min="50"
-            max="140"
+            max="95"
             step="5"
             value={Number.parseInt(block.imageWidth?.replace(/%/, "") || "100", 10) || 100}
             onChange={(event) => onStyleChange({ imageWidth: `${event.target.value}%` })}
-            className="w-full"
-            onPointerUp={onCommitCrop}
-            onTouchEnd={onCommitCrop}
+            className={sliderClass}
           />
-          <span className="mt-1 block text-slate-500">{block.imageWidth || "100%"}</span>
+          <span className={valueClass}>{Math.round((Number.parseInt(block.imageWidth?.replace(/%/, "") || "100", 10) / 95) * 100)}%</span>
         </label>
 
-        <label className="text-xs font-medium text-slate-600">
-          <span className="mb-1 block">Horizontal offset</span>
-          <input
-            type="range"
-            min="-120"
-            max="120"
-            step="10"
-            value={block.imageOffsetX ?? 0}
-            onChange={(event) => onStyleChange({ imageOffsetX: Number(event.target.value) })}
-            className="w-full"
-            onPointerUp={onCommitCrop}
-            onTouchEnd={onCommitCrop}
-          />
-          <span className="mt-1 block text-slate-500">{block.imageOffsetX ?? 0}px</span>
+        <label className="block">
+          <span className={labelClass}>Image Position</span>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => onStyleChange({ imageOffsetX: -120 })}
+              className={`flex-1 py-2 px-3 rounded-md text-sm font-medium transition-colors ${
+                block.imageOffsetX === -120
+                  ? "bg-blue-600 text-white"
+                  : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+              }`}
+            >
+              Left
+            </button>
+            <button
+              type="button"
+              onClick={() => onStyleChange({ imageOffsetX: 20 })}
+              className={`flex-1 py-2 px-3 rounded-md text-sm font-medium transition-colors ${
+                block.imageOffsetX === 20
+                  ? "bg-blue-600 text-white"
+                  : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+              }`}
+            >
+              Center
+            </button>
+            <button
+              type="button"
+              onClick={() => onStyleChange({ imageOffsetX: 140 })}
+              className={`flex-1 py-2 px-3 rounded-md text-sm font-medium transition-colors ${
+                block.imageOffsetX === 140
+                  ? "bg-blue-600 text-white"
+                  : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+              }`}
+            >
+              Right
+            </button>
+          </div>
         </label>
       </div>
 
-      {/* Requirement #4: make this image slot a link */}
-      <label className="block text-xs font-medium text-slate-600">
-        <span className="mb-1 block">Link URL (optional)</span>
+      {/* Image slot can be made a link */}
+      <label className="block">
+        <span className={`${labelClass} mb-2 block`}>Link URL (optional)</span>
         <input
           type="text"
           defaultValue={block.imageLinkUrl || ""}
           onBlur={(event) => onStyleChange({ imageLinkUrl: event.currentTarget.value.trim() || undefined })}
           placeholder="https://example.com"
-          className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className={fieldClass}
         />
       </label>
-
-      {/* Requirement #5: remove/restore this image slot for this send */}
-      <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-        <span className="text-xs text-slate-500">
-          {block.removed ? "This image slot is hidden from the preview." : "Remove this image slot from the preview without deleting it."}
-        </span>
-        <button
-          type="button"
-          onClick={onRemove}
-          className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${block.removed ? "bg-blue-600 text-white hover:bg-blue-700" : "border border-red-200 text-red-600 hover:bg-red-50"}`}
-        >
-          {block.removed ? "Add image back" : "Remove image"}
-        </button>
-      </div>
     </div>
   );
 }
@@ -1507,7 +1429,7 @@ function EmailPreviewPane({
 // ─── Compose Step ─────────────────────────────────────────────────────────────
 
 function ComposeStep({
-    form, onChange, onNext, brandId, templateId, templateLayout, onTemplateLayoutChange, onRegisterCleanup, onSwitchToBlankTemplate, onSaveDraft, isAutoSaving, prefilled, categories, draftId, brand,
+    form, onChange, onNext, brandId, templateId, templateLayout, onTemplateLayoutChange, onRegisterCleanup, onSwitchToBlankTemplate, onSaveDraft, isAutoSaving, prefilled, categories, draftId, brand, nameFromManuallySet, setNameFromManuallySet, brandName, brandFromEmail,
   }: {
     form: ComposeForm;
     onChange: <K extends keyof ComposeForm>(k: K, v: ComposeForm[K]) => void;
@@ -1531,10 +1453,16 @@ function ComposeStep({
       attachments?: any[];
       footer?: string;
       address?: string;
+      name?: string;
+      from?: string;
     };
     categories?: Category[];
     draftId?: number;
     brand?: Brand | null;
+    nameFromManuallySet?: boolean;
+    setNameFromManuallySet?: (value: boolean) => void;
+    brandName?: string;
+    brandFromEmail?: string;
   }) {
   const isBlankTemplate = !templateId || templateId === 0;
 
@@ -1549,7 +1477,9 @@ function ComposeStep({
 
   const footerHtml = footerSettings ? generateEmailFooter(footerSettings, "campaign", brand?.logo || defaultLogo) : "";
 
-  const [showAIWriter, setShowAIWriter] = useState(false);
+  // The design shows the A.I chat docked in the right panel by default; the
+  // floating "A.I Writer" button toggles it.
+  const [showAIWriter, setShowAIWriter] = useState(true);
   const [activeBlockId, setActiveBlockId] = useState<string | null>(null);
   const [selectedWriterId, setSelectedWriterId] = useState<number | null>(null);
   const [writerPrompt, setWriterPrompt] = useState("");
@@ -1559,6 +1489,7 @@ function ComposeStep({
   const [isSubjectRewriting, setIsSubjectRewriting] = useState(false);
   const [activeEditorHandle, setActiveEditorHandle] = useState<ComposerEditorHandle | null>(null);
   const [rewrittenText, setRewrittenText] = useState<string | null>(null);
+  const [brandInitial, setBrandInitial] = useState(getInitialLetter(brand?.fromName || "B"));
   // Requirement #6: highlight text anywhere in the composer -> it flows into
   // the AI Writer prompt -> "Approve" writes the rewrite back into exactly
   // where it was highlighted, on whichever block it came from.
@@ -1574,6 +1505,7 @@ function ComposeStep({
   const [pendingAttachments, setPendingAttachments] = useState<ComposerAttachment[]>([]);
   const [blankImageUrl, setBlankImageUrl] = useState("");
   const [selectedBlankImageSrc, setSelectedBlankImageSrc] = useState<string | null>(null);
+  const attachmentUrlInputRef = useRef<HTMLInputElement>(null);
 
   // Initialize local attachments from prefilled when loading drafts
   useEffect(() => {
@@ -1683,56 +1615,7 @@ function ComposeStep({
     }
   };
 
-  const [brandName, setBrandName] = useState("");
-  const [brandInitial, setBrandInitial] = useState("B");
-  const [brandFromEmail, setBrandFromEmail] = useState("");
-
-  useEffect(() => {
-
-    if (!brandId) {
-
-      setBrandName("");
-      setBrandInitial("B");
-      setBrandFromEmail("");
-      return;
-    }
-
-    let isMounted = true;
-
-    const loadBrand = async () => {
-      try {
-        const brand = await brandService.getBrand(Number(brandId));
-        if (!isMounted || !brand) {
-          return;
-        }
-
-
-        const brandData = brand as any; // Cast to access actual API fields
-        console.log('Fetched brands raw', brand);
-        const nextName = brandData.from_name || "";
-        const nextFromEmail = brandData.from_email || "";
-        setBrandName(nextName || "Your Brand"); // Use actual brand name
-        setBrandInitial(getInitialLetter(nextName || "B"));
-        setBrandFromEmail(nextFromEmail);
-
-        // Update compose state with brand information
-        if (nextName) {
-          onChange("name", nextName);
-        }
-        if (nextFromEmail) {
-          onChange("from", nextFromEmail);
-        }
-      } catch (error) {
-        console.error("Failed to load brand details:", error);
-      }
-    };
-
-    void loadBrand();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [brandId]);
+  // Brand loading is now handled in the parent EmailComposerModal component
 
   // Remove this duplicate useEffect - the templateId effect already handles this
 
@@ -2215,89 +2098,164 @@ function ComposeStep({
     setShowAIWriter(false);
   };
 
-  const renderAttachmentsPanel = () => (
-    <div className="rounded-2xl border border-slate-200 bg-white p-3">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-sm font-semibold text-slate-800">Attachments</p>
-          <p className="text-xs text-slate-500">Upload files to share with the recipient.</p>
+  // Remove a single already-added attachment (and clean up its uploaded asset).
+  const handleRemoveAddedAttachment = async (attachmentToRemove: ComposerAttachment) => {
+    setAttachments((current) => current.filter((attachment) => attachment.id !== attachmentToRemove.id));
+    try {
+      if (attachmentToRemove.assetId) {
+        await deleteUploadedAsset(attachmentToRemove.assetId, brandId ? Number(brandId) : undefined, draftId, 'attachment');
+      }
+    } catch (error) {
+      console.error('Attachment delete failed', error);
+      setUploadError('The file was removed from the composer, but cleanup failed in the backend.');
+    }
+  };
+
+  // Pasting a URL adds it to the "ready to add" list, same as an upload.
+  const handleAttachmentUrlCommit = (rawValue: string) => {
+    const value = rawValue.trim();
+    if (!value) return;
+    const url = /^https?:\/\//i.test(value) ? value : `https://${value}`;
+    const name = decodeURIComponent(url.split("?")[0].split("/").filter(Boolean).pop() || "Attachment");
+    setPendingAttachments((current) => [
+      ...current,
+      { id: `${Date.now()}-${name}`, name, url, mimeType: "" } as ComposerAttachment,
+    ]);
+    if (attachmentUrlInputRef.current) attachmentUrlInputRef.current.value = "";
+  };
+
+  const renderAttachmentsPanel = () => {
+    const hasAnyAttachments = attachments.length > 0 || pendingAttachments.length > 0;
+
+    const fieldClass =
+      "w-full rounded-xl border border-transparent bg-[#eef4fd] px-4 py-3 text-sm font-medium text-[#2f6fdc] placeholder:text-slate-400 focus:border-blue-300 focus:outline-none focus:ring-2 focus:ring-blue-200";
+
+    return (
+      <div className="rounded-2xl bg-white px-5 pb-5 pt-4 shadow-sm">
+        <div className="flex items-start justify-between">
+          <h3 className="text-lg font-bold text-slate-900">Attach File</h3>
+          <button
+            type="button"
+            disabled={!hasAnyAttachments}
+            onClick={() => void cleanupAttachments()}
+            className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-[10px] font-medium text-red-600 transition-colors hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-red-50"
+          >
+            <X className="h-3 w-3" strokeWidth={2} />
+            {attachments.length + pendingAttachments.length > 1 ? "Remove files" : "Remove file"}
+          </button>
         </div>
-        <div className="flex items-center gap-2">
+
+        <p className="mt-1 text-sm text-slate-600">Paste an image URL, or upload, to place it in this slot.</p>
+
+        <input
+          ref={attachmentUrlInputRef}
+          type="text"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="Paste a file URL"
+          className={`${fieldClass} mt-4`}
+          onBlur={(event) => handleAttachmentUrlCommit(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") handleAttachmentUrlCommit(event.currentTarget.value);
+          }}
+        />
+
+        <div className="mt-5 flex items-center gap-4">
           <input ref={attachmentInputRef} type="file" className="hidden" onChange={handleAttachmentUpload} />
           <button
             type="button"
             onClick={() => attachmentInputRef.current?.click()}
-            className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-gray-50"
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#2f6fdc] px-6 py-3 text-sm font-medium text-white transition-colors hover:bg-[#2860c4]"
           >
-            Upload attachment
+            <Upload className="h-4 w-4" strokeWidth={1.75} />
+            {uploadingFile && uploadKind === "attachment" ? "Uploading..." : "Upload File"}
           </button>
+          <span className="text-sm text-slate-300">Use a local file or paste a URL.</span>
         </div>
-      </div>
 
-      {uploadingFile && (
-        <div className="mt-3 rounded-xl border border-blue-100 bg-blue-50/70 p-3">
-          <div className="flex items-center justify-between text-xs font-medium text-blue-700">
-            <span>{uploadKind === 'attachment' ? 'Uploading attachment...' : 'Uploading image...'}</span>
-            <span>{uploadProgress}%</span>
+        {uploadingFile && uploadKind === "attachment" && (
+          <div className="mt-4">
+            <div className="flex items-center justify-between text-xs font-medium text-[#2f6fdc]">
+              <span>Uploading attachment...</span>
+              <span>{uploadProgress}%</span>
+            </div>
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#eef4fd]">
+              <div className="h-full rounded-full bg-[#2f6fdc] transition-all" style={{ width: `${uploadProgress}%` }} />
+            </div>
           </div>
-          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-blue-100">
-            <div className="h-full rounded-full bg-blue-600 transition-all" style={{ width: `${uploadProgress}%` }} />
-          </div>
-        </div>
-      )}
+        )}
 
-      {pendingAttachments.length > 0 && (
-        <div className="mt-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Ready to add</p>
-          <ul className="mt-2 space-y-2">
-            {pendingAttachments.map((attachment) => (
-              <li key={attachment.id} className="flex items-center justify-between rounded-lg border border-slate-200 bg-amber-50 px-3 py-2 text-sm text-slate-700">
-                <span>{attachment.name}</span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void handleCancelPendingAttachment(attachment)}
-                    className="text-xs font-medium text-slate-600 hover:text-slate-800"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleAddPendingAttachment(attachment)}
-                    className="rounded-md bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-blue-700"
-                  >
-                    Add
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+        {uploadError ? <p className="mt-3 text-xs text-red-600">{uploadError}</p> : null}
 
-      {attachments.length > 0 ? (
-        <div className="mt-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Added to preview</p>
-          <ul className="mt-2 space-y-2">
-            {attachments.map((attachment) => (
-              <li key={attachment.id} className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-600">
-                <span>{attachment.name}</span>
-                <button
-                  type="button"
-                  onClick={() => void handleOpenAttachment(attachment)}
-                  className="text-blue-600 hover:underline"
+        {pendingAttachments.length > 0 && (
+          <div className="mt-5">
+            <p className="text-sm font-medium text-slate-800">Ready to add</p>
+            <ul className="mt-2 space-y-2">
+              {pendingAttachments.map((attachment) => (
+                <li
+                  key={attachment.id}
+                  className="flex items-center justify-between gap-3 rounded-xl bg-[#eef4fd] px-4 py-2.5 text-sm text-[#2f6fdc]"
                 >
-                  Open
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : (
-        pendingAttachments.length === 0 && <p className="mt-3 text-sm text-slate-500">No attachments added yet.</p>
-      )}
-    </div>
-  );
+                  <span className="truncate font-medium">{attachment.name}</span>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => void handleCancelPendingAttachment(attachment)}
+                      className="text-xs font-medium text-slate-400 hover:text-slate-600"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleAddPendingAttachment(attachment)}
+                      className="rounded-lg bg-[#2f6fdc] px-3 py-1 text-xs font-medium text-white hover:bg-[#2860c4]"
+                    >
+                      Add
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {attachments.length > 0 ? (
+          <div className="mt-5">
+            <p className="text-sm font-medium text-slate-800">Added to preview</p>
+            <ul className="mt-2 space-y-2">
+              {attachments.map((attachment) => (
+                <li
+                  key={attachment.id}
+                  className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-4 py-2.5 text-sm text-slate-600"
+                >
+                  <span className="truncate">{attachment.name}</span>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => void handleOpenAttachment(attachment)}
+                      className="text-xs font-medium text-[#2f6fdc] hover:underline"
+                    >
+                      Open
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleRemoveAddedAttachment(attachment)}
+                      title="Remove file"
+                      className="text-slate-300 hover:text-red-500"
+                    >
+                      <X className="h-4 w-4" strokeWidth={2} />
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          pendingAttachments.length === 0 && <p className="mt-5 text-sm text-slate-300">No attachments added yet.</p>
+        )}
+      </div>
+    );
+  };
 
   const activeImageBlock = !isBlankTemplate ? templateLayout.find((block) => block.id === activeBlockId && block.role === "image" && !block.removed) : undefined;
 
@@ -2445,142 +2403,170 @@ function ComposeStep({
     <div className="flex flex-col h-full relative">
       {/* Toolbar header */}
       <div className="px-6 py-4 border-b border-gray-100">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div className="space-y-4">
-            <div className="flex items-center gap-5">
-              <div className="text-xs text-gray-500">Name:</div>
-              <div className="mt-2 flex items-center gap-2 text-sm font-medium text-gray-800">
-                <div className=" bg-amber-500 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold text-white">
-                  {brandInitial || getInitialLetter(brandName || form.name)}
+        <div className="flex flex-col gap-4">
+          {/* Row 1: Name/From + Preview/Save/Send */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3 lg:justify-between">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-3 min-w-0">
+              <div className="flex items-center gap-3">
+                <div className="text-xs text-gray-400">Name:</div>
+                <div className="flex items-center gap-2 rounded-full bg-gray-100 py-1 pl-1 pr-4 text-sm font-medium text-gray-800">
+                  <div className="bg-amber-400 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold text-white">
+                    {getInitialLetter(form.name)}
+                  </div>
+                  <input
+                    type="text"
+                    value={form.name}
+                    onChange={(e) => {
+                      onChange("name", e.target.value);
+                      setNameFromManuallySet?.(true);
+                    }}
+                    className="bg-transparent focus:outline-none min-w-0"
+                    placeholder="Your name"
+                  />
                 </div>
-                <span>{brandName || form.name || "Your name"}</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="text-xs text-gray-400">From:</div>
+                <div className="flex items-center gap-2 rounded-full bg-gray-100 py-1 pl-1 pr-4 text-sm text-gray-700">
+                  <div className="bg-amber-400 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold text-white">
+                    {getInitialLetter(form.from)}
+                  </div>
+                  <input
+                    type="text"
+                    value={form.from}
+                    onChange={(e) => {
+                      onChange("from", e.target.value);
+                      setNameFromManuallySet?.(true);
+                    }}
+                    className="bg-transparent focus:outline-none min-w-0"
+                    placeholder="your@email.com"
+                  />
+                </div>
               </div>
             </div>
-            <div className="flex items-center gap-5">
-              <div className="text-xs text-gray-500">From:</div>
-              <div className="mt-2 flex items-center gap-2 text-sm text-gray-700">
-                <div className="bg-amber-500 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold text-white">
-                  {getInitialLetter(brandFromEmail || form.from || "F")}
-                </div>
-                <span>{brandFromEmail || form.from || "your@email.com"}</span>
-              </div>
-            </div>
-            <div className="flex items-start gap-5 w-full max-w-2xl">
-              <div className="text-xs text-gray-500 pt-2 shrink-0 w-8">To:</div>
-              <div className="flex-1 flex items-center gap-2 min-w-0">
-                {/* Selected recipient chips */}
-                <div className="flex flex-wrap gap-2 flex-1 items-center">
-                  {form.clientCategoryIds.map(catId => {
-                    const cat = categories?.find(c => c.id === catId);
-                    if (!cat) return null;
-                    return (
-                      <span
-                        key={cat.id}
-                        className="inline-flex items-center gap-1 bg-blue-50 text-blue-700 text-sm px-3 py-1 rounded-full shrink-0"
-                      >
-                        {cat.name}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onChange("clientCategoryIds", form.clientCategoryIds.filter(id => id !== cat.id));
-                          }}
-                          className="ml-1 text-blue-400 hover:text-blue-600"
-                        >
-                          ×
-                        </button>
-                      </span>
-                    );
-                  })}
-                </div>
-                {/* Recipient dropdown icon */}
-                <div className="relative shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setShowRecipientDropdown(!showRecipientDropdown)}
-                    className="text-gray-400 hover:text-gray-600 p-1"
-                    title="Add recipients"
-                  >
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                    </svg>
-                  </button>
-                  {showRecipientDropdown && (
-                    <div className="absolute top-full right-[-100px] mt-2 w-80 bg-white border border-gray-200 rounded-lg shadow-lg z-[100] max-h-60 overflow-y-auto">
-                      {categories?.length === 0 ? (
-                        <p className="text-sm text-gray-400 p-3">No categories available</p>
-                      ) : (
-                        categories?.map(cat => {
-                          const isSelected = form.clientCategoryIds.includes(cat.id);
-                          const isBroadcast = brand?.sendVia === "broadcast";
-                          const exceedsLimit = isBroadcast && cat.count && cat.count > 250000;
-                          const wouldExceedMaxCategories = isBroadcast && !isSelected && form.clientCategoryIds.length >= 3;
-                          const isDisabled = exceedsLimit || wouldExceedMaxCategories;
-
-                          return (
-                            <button
-                              key={cat.id}
-                              type="button"
-                              disabled={isDisabled}
-                              onClick={() => {
-                                if (!isDisabled) {
-                                  onChange("clientCategoryIds", [...form.clientCategoryIds, cat.id]);
-                                  setShowRecipientDropdown(false);
-                                }
-                              }}
-                              className={`w-full text-left px-3 py-2 hover:bg-gray-50 border-b border-gray-100 last:border-0 ${isDisabled ? "opacity-50 cursor-not-allowed" : ""}`}
-                            >
-                              <div className="flex items-center justify-between">
-                                <span className="text-sm text-gray-700">{cat.name}</span>
-                                {cat.count !== undefined && cat.count !== null && (
-                                  <span className="text-xs text-gray-500">
-                                    ({cat.count.toLocaleString()})
-                                  </span>
-                                )}
-                              </div>
-                              {exceedsLimit && (
-                                <span className="text-xs text-red-600 block mt-1">Exceeds 250k limit</span>
-                              )}
-                              {wouldExceedMaxCategories && (
-                                <span className="text-xs text-amber-600 block mt-1">Max 3 categories</span>
-                              )}
-                            </button>
-                          );
-                        })
-                      )}
-                    </div>
-                  )}
-                </div>
-              </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  // form.body is already kept live on every keystroke by
+                  // ComposerRichTextEditor's onChange (TipTap has no
+                  // blur-only sync the way the old contentEditable did), so
+                  // there's nothing extra to flush here before switching.
+                  setIsPreviewMode((value) => !value);
+                }}
+                className={`text-xs px-4 py-2 rounded-md border transition-colors ${isPreviewMode ? "bg-blue-600 border-blue-600 text-white" : "border-gray-200 text-gray-400 hover:bg-gray-50"}`}
+              >
+                Preview
+              </button>
+              <button
+                type="button"
+                onClick={onSaveDraft}
+                disabled={isAutoSaving}
+                className={`border border-gray-200 text-gray-400 text-xs px-4 py-2 rounded-md hover:bg-gray-50 ${isAutoSaving ? 'opacity-50 cursor-not-allowed' : ''}`}
+              >
+                {isAutoSaving ? 'Saving...' : 'Save'}
+              </button>
+              <button
+                onClick={onNext}
+                className="inline-flex items-center gap-3 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold pl-4 pr-3 py-2 rounded-md transition-colors"
+              >
+                Send Now
+                <span className="flex items-center border-l border-white/30 pl-3">
+                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.6} d="M8 7V3m8 4V3M4 11h16M5 5h14a1 1 0 011 1v13a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1z" /></svg>
+                </span>
+              </button>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                // form.body is already kept live on every keystroke by
-                // ComposerRichTextEditor's onChange (TipTap has no
-                // blur-only sync the way the old contentEditable did), so
-                // there's nothing extra to flush here before switching.
-                setIsPreviewMode((value) => !value);
-              }}
-              className={`text-sm px-4 py-1.5 rounded-lg border transition-colors ${isPreviewMode ? "bg-blue-600 border-blue-600 text-white" : "border-gray-200 text-gray-600 hover:bg-gray-50"}`}
-            >
-              Preview
-            </button>
-            <button 
-              type="button"
-              onClick={onSaveDraft}
-              disabled={isAutoSaving}
-              className={`border border-gray-200 text-gray-600 text-sm px-4 py-1.5 rounded-lg hover:bg-gray-50 ${isAutoSaving ? 'opacity-50 cursor-not-allowed' : ''}`}
-            >
-              {isAutoSaving ? 'Saving...' : 'Save'}
-            </button>
-            <button
-              onClick={onNext}
-              className="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-4 py-1.5 rounded-lg transition-colors"
-            >
-              Send Now
-            </button>
+
+          {/* Row 2: To field - full width */}
+          <div className="flex items-center gap-3 max-w-full">
+            <div className="text-xs text-gray-400 shrink-0">To:</div>
+            <div className="flex-1 flex items-center gap-2 min-w-0">
+              {/* Selected recipient chips */}
+              <div className="flex flex-wrap gap-2 flex-1 items-center">
+                {form.clientCategoryIds.map(catId => {
+                  const cat = categories?.find(c => c.id === catId);
+                  if (!cat) return null;
+                  return (
+                    <span
+                      key={cat.id}
+                      className="inline-flex items-center gap-2 bg-gray-100 text-gray-800 text-sm py-1 pl-1 pr-3 rounded-full shrink-0"
+                    >
+                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 text-xs font-bold text-white">{getInitialLetter(cat.name)}</span>
+                      {cat.name}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onChange("clientCategoryIds", form.clientCategoryIds.filter(id => id !== cat.id));
+                        }}
+                        className="ml-1 text-gray-400 hover:text-gray-600"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  );
+                })}
+              </div>
+              {/* Recipient dropdown icon */}
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowRecipientDropdown(!showRecipientDropdown)}
+                  className="text-gray-400 hover:text-gray-600 p-1"
+                  title="Add recipients"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+                {showRecipientDropdown && (
+                  <div className="absolute top-full right-[-100px] mt-2 w-80 bg-white border border-gray-200 rounded-lg shadow-lg z-[100] max-h-60 overflow-y-auto">
+                    {categories?.length === 0 ? (
+                      <p className="text-sm text-gray-400 p-3">No categories available</p>
+                    ) : (
+                      categories?.map(cat => {
+                        const isSelected = form.clientCategoryIds.includes(cat.id);
+                        const isBroadcast = brand?.sendVia === "broadcast";
+                        const exceedsLimit = isBroadcast && cat.count && cat.count > 250000;
+                        const wouldExceedMaxCategories = isBroadcast && !isSelected && form.clientCategoryIds.length >= 3;
+                        const isDisabled = exceedsLimit || wouldExceedMaxCategories;
+
+                        return (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            disabled={isDisabled}
+                            onClick={() => {
+                              if (!isDisabled) {
+                                onChange("clientCategoryIds", [...form.clientCategoryIds, cat.id]);
+                                setShowRecipientDropdown(false);
+                              }
+                            }}
+                            className={`w-full text-left px-3 py-2 hover:bg-gray-50 border-b border-gray-100 last:border-0 ${isDisabled ? "opacity-50 cursor-not-allowed" : ""}`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="text-sm text-gray-700">{cat.name}</span>
+                              {cat.count !== undefined && cat.count !== null && (
+                                <span className="text-xs text-gray-500">
+                                  ({cat.count.toLocaleString()})
+                                </span>
+                              )}
+                            </div>
+                            {exceedsLimit && (
+                              <span className="text-xs text-red-600 block mt-1">Exceeds 250k limit</span>
+                            )}
+                            {wouldExceedMaxCategories && (
+                              <span className="text-xs text-amber-600 block mt-1">Max 3 categories</span>
+                            )}
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -2599,11 +2585,11 @@ function ComposeStep({
       ) : (
         <>
           {/* Subject */}
-          <div className="px-6 py-3 border-b border-gray-100">
+          <div className="px-6 pt-4 pb-2">
             <div className="flex items-center gap-3">
-              <span className="text-sm text-gray-500 w-16">Subject:</span>
+              <span className="text-xs text-gray-400 w-16">Subject:</span>
               <input
-                className="flex-1 text-sm font-medium text-gray-800 focus:outline-none"
+                className="flex-1 rounded-lg border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 value={form.subject}
                 onChange={e => onChange("subject", e.target.value)}
                 placeholder="Email subject line"
@@ -2611,7 +2597,7 @@ function ComposeStep({
               <button
                 onClick={handleRewriteSubject}
                 disabled={isSubjectRewriting}
-                className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors disabled:opacity-60"
+                className="flex items-center gap-1.5 bg-gradient-to-r from-blue-600 to-violet-500 hover:opacity-90 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-md transition-opacity disabled:opacity-60"
               >
                 <img src={aiWriter} className="h-5 w-5" alt="" />
                 {isSubjectRewriting ? "Rewriting..." : "Rewrite"}
@@ -2658,23 +2644,25 @@ function ComposeStep({
           </div>
 
           {/* Preview text */}
-          <div className="flex items-center px-6 py-3 border-b border-gray-100 gap-3">
-            <span className="text-sm text-gray-500 w-16">Preview:</span>
+          <div className="flex items-center px-6 pt-2 pb-4 border-b border-gray-100 gap-3">
+            <span className="text-xs text-gray-400 w-16">Preview:</span>
             <input
-              className="flex-1 text-sm text-gray-600 focus:outline-none"
+              className="flex-1 rounded-lg border border-gray-200 px-4 py-2.5 text-sm text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500"
               value={form.preview}
               onChange={e => onChange("preview", e.target.value)}
               placeholder="Email preview text"
             />
           </div>
+          
+          <hr className="text-gray-200 mt-10" />
 
           {/* Editor area — 60% preview / 40% controls */}
-          <div className="flex-1 px-6 pt-4 pb-2 overflow-y-auto relative">
-            <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:gap-6">
-              <div className="xl:w-[60%] xl:min-w-0">
+              <div className="flex-1 px-6 pt-0 pb-2 relative">
+                <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:gap-6">
+                  <div className="preview-scroll xl:w-[65%] xl:min-w-0 xl:max-h-[calc(100vh-8rem)] xl:overflow-y-auto xl:pr-2">
                 {isBlankTemplate ? (
                   <div
-                    className="rounded-3xl border border-slate-200 bg-white p-6 min-h-104"
+                    className="rounded-xl bg-white p-6 min-h-104"
                     onClick={handleBlankPreviewClick}
                   >
                     <style>{`
@@ -2759,13 +2747,13 @@ function ComposeStep({
               </div>
 
 
-              <div className="xl:w-[40%] flex flex-col gap-4">
+              <div className="xl:w-[35%] flex flex-col gap-4 xl:sticky xl:top-0 xl:max-h-[calc(100vh-14rem)] xl:overflow-y-auto no-scrollbar">
                 {isBlankTemplate ? (
                   <>
                     {/* Formatting toolbar stays mounted at all times (just hidden)
                         so its state doesn't reset when the image panel toggles. */}
                     <div
-                      className="rounded-2xl border border-slate-200 bg-slate-50 p-3"
+                      className="rounded-2xl bg-white"
                       style={{ display: showImagePanel || selectedBlankImageSrc ? "none" : "block" }}
                     >
                       <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Formatting</div>
@@ -2782,40 +2770,41 @@ function ComposeStep({
                 ) : (
                   <>
                     {activeImageBlock ? (
-                      <div className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
-                        <div className="flex items-center justify-between gap-3">
-                          <div>
-                            <p className="text-sm font-semibold text-slate-800">Image slot: {activeImageBlock.label}</p>
-                            <p className="text-xs text-slate-500">Paste an image URL, or upload, to place it in this slot.</p>
-                          </div>
+                      <div className="rounded-2xl bg-white px-5 pb-5 pt-4 shadow-sm">
+                        <div className="mb-3 flex items-start justify-between">
+                          <p className="text-[15px] text-slate-400">Image Formatting</p>
                           <button
                             type="button"
-                            onClick={() => handleSelectImageBlock(activeImageBlock.id)}
-                            className="text-xs font-medium text-slate-500 hover:text-slate-700"
+                            onClick={() => {
+                              updateActiveImageBlock({ removed: true });
+                              setActiveBlockId(null);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-[10px] font-medium text-red-600 transition-colors hover:bg-red-100"
                           >
-                            Close
+                            <X className="h-3 w-3" strokeWidth={2} />
+                            Remove image
                           </button>
                         </div>
 
-                        <ImageSlotInput
-                          block={activeImageBlock}
-                          onCommit={(nextValue) => updateActiveImageBlock({ imageUrl: nextValue })}
-                          onUpload={handleImageUpload}
-                          onCommitCrop={() => commitImageCrop(activeBlockId!)}
-                          uploading={uploadingImage}
-                          uploadError={uploadError}
-                          onStyleChange={updateActiveImageBlock}
-                          onRemove={() => {
-                            updateActiveImageBlock({ removed: true });
-                            setActiveBlockId(null);
-                          }}
-                        />
+                        <h3 className="text-lg font-bold text-slate-900">Image slot: {activeImageBlock.label}</h3>
+                        <p className="mt-1 text-sm text-slate-600">Paste an image URL, or upload, to place it in this slot.</p>
+
+                        <div className="mt-4">
+                          <ImageSlotInput
+                            block={activeImageBlock}
+                            onCommit={(nextValue) => updateActiveImageBlock({ imageUrl: nextValue })}
+                            onUpload={handleImageUpload}
+                            onCommitCrop={() => commitImageCrop(activeBlockId!)}
+                            uploading={uploadingImage}
+                            uploadError={uploadError}
+                            onStyleChange={updateActiveImageBlock}
+                          />
+                        </div>
                       </div>
                     ) : allImageSlotsRemoved && (showImagePanel || selectedBlankImageSrc) ? (
                       renderImageInsertPanel()
                     ) : (
-                      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3">
-                        <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Formatting</div>
+                      <div className="rounded-2xl bg-white shadow-sm">
                         {activeBlockId ? (
                           <>
                             <ComposerToolbar activeEditor={activeEditorHandle} disabled={false} />
@@ -2828,7 +2817,7 @@ function ComposeStep({
                             </button>
                           </>
                         ) : (
-                          <p className="mt-2 text-xs text-slate-500">Click into the headline, body, or footer text on the left to start formatting.</p>
+                          <p className="mt-2 p-3 text-xs text-slate-500">Click into the headline, body, or footer text on the left to start formatting.</p>
                         )}
                       </div>
                     )}
@@ -2836,42 +2825,54 @@ function ComposeStep({
                     {showAttachmentsPanel && renderAttachmentsPanel()}
                   </>
                 )}
+
+                {showAIWriter && (
+                  <AiChatPanel
+                    selectedWriterId={selectedWriterId}
+                    onSelectWriter={setSelectedWriterId}
+                    prompt={writerPrompt}
+                    onPromptChange={setWriterPrompt}
+                    onGenerate={handleRewriteSelection}
+                    isRewriting={isRewritingSelection}
+                    userInitial={getInitialLetter(brandName || form.name)}
+                  />
+                )}
               </div>
             </div>
           </div>
         </>
       )}
 
-      {/* Floating action cluster — Add File / Add Image / AI Writer */}
+      {/* Fixed action cluster — Add File / Add Image / AI Writer */}
       {!isPreviewMode && (
-        <Draggable initialPosition={{ x: 500, y: 150 }} className="z-20 flex flex-col items-center gap-3">
+        <div className="fixed top-18 right-25 z-20 flex flex-col items-center gap-3">
           <button
             type="button"
             onClick={handleAddFileClick}
             title="Add file"
-            className={`flex flex-col h-14 w-14 items-center justify-center rounded-full border text-base shadow-md transition-colors ${showAttachmentsPanel ? "border-blue-600 bg-blue-600 text-white" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"}`}
+            className={`flex flex-col gap-0.5 h-16 w-16 items-center justify-center rounded-full border text-base shadow-lg transition-colors ${showAttachmentsPanel ? "border-blue-600 bg-blue-600 text-white" : "border-transparent bg-white text-gray-600 hover:bg-gray-50"}`}
           >
             <img src={addFile} className="w-5 h-5" alt="" />
-            <p className="text-[8px]">Add File</p>
+            <p className="text-[9px] leading-none">Add File</p>
           </button>
           <button
             type="button"
             onClick={handleAddImageClick}
             title="Add image"
-            className={`flex flex-col h-14 w-14 items-center justify-center rounded-full border text-base shadow-md transition-colors ${showImagePanel || selectedBlankImageSrc || activeImageBlock ? "border-blue-600 bg-blue-600 text-white" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"}`}
+            className={`flex flex-col gap-0.5 h-16 w-16 items-center justify-center rounded-full border text-base shadow-lg transition-colors ${showImagePanel || selectedBlankImageSrc || activeImageBlock ? "border-blue-600 bg-blue-600 text-white" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"}`}
           >
              <img src={addImage} className="w-5 h-5" alt="" />
-            <p className="text-[8px]">Add Image</p>
+            <p className="text-[9px] leading-none">Add Image</p>
           </button>
           <button
             type="button"
             onMouseDown={handleAIRewriteMouseDown}
             onClick={handleAIRewriteClick}
             title="AI Writer"
-            className={`flex flex-col h-14 w-14 items-center justify-center rounded-full text-base text-white shadow-md transition-colors ${showAIWriter ? "bg-blue-700" : "bg-blue-600 hover:bg-blue-700"}`}
+            className={`flex flex-col gap-0.5 h-16 w-16 items-center justify-center rounded-full text-base text-white shadow-lg transition-colors ${showAIWriter ? "bg-blue-700" : "bg-blue-600 hover:bg-blue-700"}`}
           >
              <img src={aiWriter} className="w-5 h-5" alt="" />
-            <p className="text-[8px]">Ai Writer</p>
+            <p className="text-[9px] leading-none">Ai Writer</p>
           </button>
           <button
             type="button"
@@ -2882,22 +2883,9 @@ function ComposeStep({
           >
             ✕
           </button>
-        </Draggable>
+        </div>
       )}
 
-      {showAIWriter && !isPreviewMode && (
-        <Draggable initialPosition={{ x: 200, y: 300 }}>
-          <AIWriterPopup
-              onClose={handleCloseAIWriter}
-              selectedWriterId={selectedWriterId}
-              onSelectWriter={setSelectedWriterId}
-              prompt={writerPrompt}
-              onPromptChange={setWriterPrompt}
-              onGenerate={handleRewriteSelection}
-              isRewriting={isRewritingSelection}
-            />
-        </Draggable>
-      )}
 
       {rewrittenText && (
         <div className="absolute inset-0 z-30 flex items-center justify-center bg-slate-900/30 p-4">
@@ -3209,6 +3197,10 @@ export function EmailComposerModal({ onClose, prefilled, templateId, brand, draf
   // outside always wins over a stale internal fallback.
   const [templateOverride, setTemplateOverride] = useState<number | undefined>(undefined);
   const effectiveTemplateId = templateOverride !== undefined ? templateOverride : templateId;
+  // Track if name/from have been manually edited or set from AI flow (higher priority than brand defaults)
+  const [nameFromManuallySet, setNameFromManuallySet] = useState(false);
+  const [brandName, setBrandName] = useState(brand?.fromName || "");
+  const [brandFromEmail, setBrandFromEmail] = useState(brand?.fromEmail || "");
 
   useEffect(() => {
     // Only clear templateOverride if we're not loading from a draft
@@ -3279,6 +3271,52 @@ export function EmailComposerModal({ onClose, prefilled, templateId, brand, draf
     }
   }, [preSelectedCategoryId]);
 
+  // Load brand data and set brand name/from email defaults
+  useEffect(() => {
+    if (!brandId) {
+      setBrandName(brand?.fromName || "");
+      setBrandFromEmail(brand?.fromEmail || "");
+      return;
+    }
+
+    let isMounted = true;
+
+    const loadBrand = async () => {
+      try {
+        const brand = await brandService.getBrand(Number(brandId));
+        if (!isMounted || !brand) {
+          return;
+        }
+
+        const brandData = brand as any; // Cast to access actual API fields
+        console.log('Fetched brand data:', brandData);
+        const nextName = brandData.from_name || brandData.brand_name || "";
+        const nextFromEmail = brandData.from_email || "";
+        setBrandName(nextName || "Your Brand");
+        setBrandFromEmail(nextFromEmail);
+
+        // Update compose state with brand information
+        // Name: only update if not manually set and current value is empty or default
+        // From: always update to brand email (brand email should always be used)
+        console.log('[EmailComposerModal] Brand loading: updating name/from from brand', { currentName: compose.name, currentFrom: compose.from, brandName: nextName, brandFromEmail: nextFromEmail, nameFromManuallySet });
+        const defaultUserName = user ? `${user.first_name} ${user.last_name}` : "User";
+        setCompose((current) => ({
+          ...current,
+          name: (!nameFromManuallySet && (current.name === "" || current.name === defaultUserName)) ? (nextName || current.name) : current.name,
+          from: nextFromEmail || current.from, // Always use brand from email
+        }));
+      } catch (error) {
+        console.error("Failed to load brand details:", error);
+      }
+    };
+
+    void loadBrand();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [brandId, nameFromManuallySet]);
+
   useEffect(() => {
     // Build initial template layout, but don't override if we have prefilled templateLayout
     // Use effectiveTemplateId instead of templateId to respect templateOverride from drafts
@@ -3310,7 +3348,18 @@ export function EmailComposerModal({ onClose, prefilled, templateId, brand, draf
   useEffect(() => {
     if (!prefilled) return;
 
-    const signature = JSON.stringify({ templateId, prefilled });
+    // Create signature excluding name/from to allow user edits without re-triggering
+    const signature = JSON.stringify({
+      templateId,
+      subject: prefilled.subject,
+      preview: prefilled.preview,
+      body: prefilled.body,
+      footer: prefilled.footer,
+      address: prefilled.address,
+      templateLayout: prefilled.templateLayout,
+      templateId: prefilled.templateId,
+      aiResult: prefilled.aiResult,
+    });
     if (appliedPrefillSignatureRef.current === signature) {
       return;
     }
@@ -3329,6 +3378,22 @@ export function EmailComposerModal({ onClose, prefilled, templateId, brand, draf
     }
     if (prefilled.address) {
       setCompose((current) => ({ ...current, address: prefilled.address || "" }));
+    }
+
+    // Restore name/from from draft (highest priority - was manually set)
+    // Only set flag if values differ from brand defaults
+    // IMPORTANT: Only apply if user hasn't manually set them
+    if (prefilled.name || prefilled.from) {
+      const nameDiffersFromBrand = prefilled.name && prefilled.name !== brandName;
+      const fromDiffersFromBrand = prefilled.from && prefilled.from !== brandFromEmail;
+      if (nameDiffersFromBrand || fromDiffersFromBrand) {
+        setNameFromManuallySet(true);
+      }
+      setCompose((current) => ({
+        ...current,
+        name: (!nameFromManuallySet && prefilled.name) ? prefilled.name : current.name,
+        from: (!nameFromManuallySet && prefilled.from) ? prefilled.from : current.from,
+      }));
     }
 
     // Skip AI logic if we're restoring from a draft with template layout
@@ -3351,8 +3416,21 @@ export function EmailComposerModal({ onClose, prefilled, templateId, brand, draf
     const hasAiPrefill = isNonEmptyAiResult(aiResult) || nextSubjectFromAi || nextPreviewFromAi || nextBodyFromAi;
     if (!hasExplicitPrefill && !hasAiPrefill) return;
 
+    // Handle AI flow name (from email always comes from brand, never from AI flow)
+    // Only set flag if name differs from brand defaults
+    // IMPORTANT: Only apply prefilled name if user hasn't manually set it
+    if (prefilled.name) {
+      const nameDiffersFromBrand = prefilled.name !== brandName;
+      if (nameDiffersFromBrand) {
+        console.log('[EmailComposerModal] Setting nameFromManuallySet=true due to prefilled name from AI flow', { prefilledName: prefilled.name, brandName });
+        setNameFromManuallySet(true);
+      }
+    }
+
     setCompose((current) => ({
       ...current,
+      name: (!nameFromManuallySet && prefilled.name) ? prefilled.name : current.name,
+      from: current.from, // Never override from email - always use brand email
       subject: (prefilled.subject ?? nextSubjectFromAi) || current.subject || "",
       preview: (prefilled.preview ?? nextPreviewFromAi) || current.preview || (prefilled?.subject ? `${prefilled.subject} — read more inside` : ""),
       body: (prefilled.body ?? nextBodyFromAi) || current.body || "",
@@ -3821,7 +3899,7 @@ export function EmailComposerModal({ onClose, prefilled, templateId, brand, draf
       </div>
 
       {/* Content */}
-      <div className="flex-1 overflow-y-auto bg-white mx-auto w-full max-w-4xl shadow-sm relative">
+      <div className="flex-1 overflow-y-auto bg-white mx-auto w-full max-w-6xl shadow-sm relative no-scrollbar">
         {step === "compose" ? (
           <ComposeStep
             form={compose}
@@ -3848,6 +3926,10 @@ export function EmailComposerModal({ onClose, prefilled, templateId, brand, draf
             isAutoSaving={isAutoSaving}
             prefilled={prefilled}
             draftId={currentDraftId ?? undefined}
+            nameFromManuallySet={nameFromManuallySet}
+            setNameFromManuallySet={setNameFromManuallySet}
+            brandName={brandName}
+            brandFromEmail={brandFromEmail}
           />
         ) : (
           <ConfirmStep

@@ -15,7 +15,7 @@ import type { TemplateLayoutBlock } from "../types/Types";
 // dependencies in transitively.
 
 const RICH_TEXT_DISPLAY_CLASS =
-  "[&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:my-1 [&_blockquote]:border-l-4 [&_blockquote]:border-slate-200 [&_blockquote]:pl-3 [&_blockquote]:text-slate-500";
+  "[&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:my-1 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:text-2xl [&_h2]:font-bold [&_h3]:text-xl [&_h3]:font-semibold [&_h4]:text-lg [&_h4]:font-semibold [&_h5]:text-base [&_h5]:font-semibold [&_h6]:text-sm [&_h6]:font-semibold [&_blockquote]:border-l-4 [&_blockquote]:border-slate-200 [&_blockquote]:pl-3 [&_blockquote]:text-slate-500";
 
 function normalizeRichTextContent(value?: string | null) {
   if (!value) return "";
@@ -37,12 +37,10 @@ const Shell = ({
   footer: ReactNode;
   attachments: ReactNode;
 }) => (
-  <div className="rounded-[30px] border border-slate-200 bg-slate-50 p-3 shadow-[0_20px_70px_-36px_rgba(15,23,42,0.35)]">
-    <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white">
-      {children}
-      {footer}
-      {attachments}
-    </div>
+  <div className="overflow-hidden rounded-xl bg-white">
+    {children}
+    <div className="px-4 pb-4">{footer}</div>
+    {attachments && <div className="px-4 pb-4">{attachments}</div>}
   </div>
 );
 
@@ -120,19 +118,19 @@ export function EmailTemplateSnapshot({ templateId, blocks, html, attachmentCoun
   const footerBlock = list.find((b) => b.role === "footer");
 
   const Headline = (
-    <div className="mt-6">{renderBlockText(headlineBlock, "text-2xl font-bold leading-snug text-slate-900 text-center")}</div>
+    <div className="mt-6">{renderBlockText(headlineBlock, "text-[22px] font-extrabold leading-snug tracking-tight text-slate-900 text-center")}</div>
   );
   const Body = (
     <div className="space-y-3">
       {bodyBlocksOrdered.map((b) => (
-        <div key={b.id}>{renderBlockText(b, "text-sm leading-6 text-slate-600 text-center")}</div>
+        <div key={b.id}>{renderBlockText(b, "text-[11px] leading-5 text-slate-500 text-center")}</div>
       ))}
     </div>
   );
   const Footer =
     footerBlock && !footerBlock.removed && footerBlock.text ? (
-      <div className="mt-6 border-t border-slate-100 bg-slate-50 px-6 py-4 text-center">
-        {renderBlockText(footerBlock, "text-xs leading-5 text-slate-400 text-center")}
+      <div className="mt-6 rounded-2xl bg-[#f3f7fd] px-6 py-5 text-center">
+        {renderBlockText(footerBlock, "text-[11px] leading-5 text-slate-500 text-center")}
         {/* Append compulsory footer */}
         {footerHtml && (
           <div
@@ -208,7 +206,7 @@ export function EmailTemplateSnapshot({ templateId, blocks, html, attachmentCoun
     // Three-card
     case 4: {
       const visible = imageBlocks.filter((b) => !b.removed && b.imageUrl);
-      const cardCls = "rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm h-36 overflow-hidden sm:h-36";
+      const cardCls = "rounded-xl h-36 overflow-hidden sm:h-40";
       return (
         <Shell footer={Footer} attachments={Attachments}>
           <div className="px-6 pb-2">
@@ -244,9 +242,9 @@ export function EmailTemplateSnapshot({ templateId, blocks, html, attachmentCoun
         <Shell footer={Footer} attachments={Attachments}>
           <div className="px-6 pb-2">
             {Headline}
-            <div className="mt-4">{renderBlockText(top, "text-sm leading-6 text-slate-600 text-center")}</div>
+            <div className="mt-4">{renderBlockText(top, "text-[11px] leading-5 text-slate-500 text-center")}</div>
             <ImageBox block={imageBlocks[0]} className="mt-5 h-44 overflow-hidden rounded-2xl" />
-            <div className="mt-5">{renderBlockText(bottom, "text-sm leading-6 text-slate-600 text-center")}</div>
+            <div className="mt-5">{renderBlockText(bottom, "text-[11px] leading-5 text-slate-500 text-center")}</div>
           </div>
         </Shell>
       );

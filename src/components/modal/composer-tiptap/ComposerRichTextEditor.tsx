@@ -5,7 +5,8 @@ import Underline from "@tiptap/extension-underline";
 import Color from "@tiptap/extension-color";
 import TextAlign from "@tiptap/extension-text-align";
 import Placeholder from "@tiptap/extension-placeholder";
-import { LockedColorLink, ResizableLinkableImage, FontSize } from "./extensions";
+import FontFamily from "@tiptap/extension-font-family";
+import { LockedColorLink, ResizableLinkableImage, FontSize, Indent } from "./extensions";
 
 // The single editor engine for every editable region in the composer --
 // fixed-template headline/body/footer blocks AND the blank template's body.
@@ -29,6 +30,15 @@ export type ComposerEditorHandle = {
   setColor: (color: string) => void;
   setFontSize: (size: string) => void;
   unsetFontSize: () => void;
+  setFontFamily: (family: string) => void;
+  unsetFontFamily: () => void;
+  getFontFamily: () => string;
+  setHeading: (level: 0 | 1 | 2 | 3 | 4 | 5 | 6) => void; // 0 = normal paragraph
+  getHeadingLevel: () => 0 | 1 | 2 | 3 | 4 | 5 | 6;
+  indent: () => void;
+  outdent: () => void;
+  undo: () => void;
+  redo: () => void;
   setLink: (url: string) => void;
   unsetLink: () => void;
   clearFormatting: () => void;
@@ -56,6 +66,11 @@ interface ComposerRichTextEditorProps {
   onSelectionChange?: (selectedText: string) => void;
 }
 
+// Tailwind's preflight resets h1-h6 to inherit size/weight, so the heading
+// selector would appear to do nothing without these.
+export const HEADING_CLASS =
+  "[&_h1]:text-3xl [&_h1]:font-bold [&_h2]:text-2xl [&_h2]:font-bold [&_h3]:text-xl [&_h3]:font-semibold [&_h4]:text-lg [&_h4]:font-semibold [&_h5]:text-base [&_h5]:font-semibold [&_h6]:text-sm [&_h6]:font-semibold";
+
 function findImagePos(editor: Editor, src: string): number | null {
   let targetPos: number | null = null;
   editor.state.doc.descendants((node, pos) => {
@@ -82,6 +97,8 @@ export const ComposerRichTextEditor = forwardRef<ComposerEditorHandle, ComposerR
         }),
         Underline,
         FontSize,
+        FontFamily,
+        Indent,
         Color,
         TextAlign.configure({ types: ["heading", "paragraph"] }),
         Placeholder.configure({ placeholder: placeholder || "" }),
@@ -101,7 +118,7 @@ export const ComposerRichTextEditor = forwardRef<ComposerEditorHandle, ComposerR
       },
       editorProps: {
         attributes: {
-          class: `${className || ""} [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:my-1`.trim(),
+          class: `${className || ""} [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:my-1 ${HEADING_CLASS}`.trim(),
         },
       },
     });
@@ -158,7 +175,38 @@ export const ComposerRichTextEditor = forwardRef<ComposerEditorHandle, ComposerR
         unsetFontSize: () => {
           editor?.chain().focus().setMark("textStyle", { fontSize: null }).run();
         },
-          setLink: (url) => {
+          setFontFamily: (family) => {
+          if (!editor || editor.isActive("link")) return;
+          editor.chain().focus().setFontFamily(family).run();
+        },
+        unsetFontFamily: () => editor?.chain().focus().unsetFontFamily().run(),
+        getFontFamily: () => (editor?.getAttributes("textStyle")?.fontFamily as string | undefined) ?? "",
+        setHeading: (level) => {
+          if (!editor) return;
+          if (level === 0) editor.chain().focus().setParagraph().run();
+          else editor.chain().focus().setHeading({ level }).run();
+        },
+        getHeadingLevel: () => {
+          if (!editor) return 0;
+          for (const level of [1, 2, 3, 4, 5, 6] as const) {
+            if (editor.isActive("heading", { level })) return level;
+          }
+          return 0;
+        },
+        indent: () => {
+          if (!editor) return;
+          // Inside a list, nest the item; otherwise step the block's margin.
+          if (editor.isActive("listItem")) editor.chain().focus().sinkListItem("listItem").run();
+          else editor.chain().focus().indent().run();
+        },
+        outdent: () => {
+          if (!editor) return;
+          if (editor.isActive("listItem")) editor.chain().focus().liftListItem("listItem").run();
+          else editor.chain().focus().outdent().run();
+        },
+        undo: () => editor?.chain().focus().undo().run(),
+        redo: () => editor?.chain().focus().redo().run(),
+        setLink: (url) => {
             if (!editor || !url) return;
             editor.chain().focus().extendMarkRange("link").unsetMark("textStyle").setLink({ href: url }).run();
           },

@@ -23,12 +23,38 @@ function BrandIdentityForm({
     const [preview, setPreview] = useState<string | undefined>(
         typeof initial.logo === "string" ? initial.logo : undefined,
     );
+    const [emailValidation, setEmailValidation] = useState<"valid" | "invalid" | "none">("none");
     const fileRef = useRef<HTMLInputElement>(null);
 
     const set =
         (key: Exclude<keyof BrandFormValues, "logo">) =>
         (e: ChangeEvent<HTMLInputElement>) =>
             setValues((v) => ({ ...v, [key]: e.target.value }));
+
+    // Email validation function - checks if email is valid and contains a verified domain
+    const validateEmail = (email: string): "valid" | "invalid" | "none" => {
+        if (!email) return "none";
+
+        // Basic email format validation
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(email)) return "invalid";
+
+        // Extract domain from email
+        const emailDomain = email.split('@')[1];
+        if (!emailDomain) return "invalid";
+
+        // Check if the domain matches any verified domain
+        const verifiedDomains = domains.filter(d => d.status === "verified").map(d => d.name);
+        const hasValidDomain = verifiedDomains.some(domain => emailDomain === domain || emailDomain.endsWith('.' + domain));
+
+        return hasValidDomain ? "valid" : "invalid";
+    };
+
+    const handleEmailChange = (e: ChangeEvent<HTMLInputElement>) => {
+        const email = e.target.value;
+        setValues((v) => ({ ...v, fromEmail: email }));
+        setEmailValidation(validateEmail(email));
+    };
 
     const handleFile = (e: ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -50,30 +76,25 @@ function BrandIdentityForm({
           />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">From name</label>
-          <select
+          <label className="block text-sm font-medium text-gray-700 mb-2">Sender name</label>
+          <input
             value={values.fromName}
-            onChange={(e) => setValues(v => ({ ...v, fromName: e.target.value }))}
-            className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
-          >
-            <option value="">Select a verified domain</option>
-            {domains.filter(d => d.status === "verified").map(domain => (
-              <option key={domain.id} value={domain.name}>
-                {domain.name}
-              </option>
-            ))}
-            {/* Include current value if it's not in the verified domains list */}
-            {values.fromName && !domains.filter(d => d.status === "verified").some(d => d.name === values.fromName) && (
-              <option value={values.fromName}>{values.fromName}</option>
-            )}
-          </select>
+            onChange={set("fromName")}
+            className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">From email</label>
           <input
             value={values.fromEmail}
-            onChange={set("fromEmail")}
-            className="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            onChange={handleEmailChange}
+            className={`w-full rounded-lg px-4 py-2.5 text-sm focus:outline-none focus:ring-2 transition-all duration-300 ${
+              emailValidation === "valid"
+                ? "border-green-500 focus:ring-green-500"
+                : emailValidation === "invalid"
+                ? "border-red-500 focus:ring-red-500"
+                : "border-gray-300 focus:ring-blue-500"
+            }`}
           />
         </div>
         <div>

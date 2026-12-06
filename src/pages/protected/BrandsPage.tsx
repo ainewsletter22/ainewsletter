@@ -5,6 +5,9 @@ import type { Brand, BrandFormValues, FooterSettings } from "../../types/Types";
 import { getApiErrorMessage } from "../../utils/api";
 import { brandService } from "../../services/brandService";
 import { domainService } from "../../services/domainService";
+import { planUsageService } from "../../services/planUsageService";
+import { broadcastService } from "../../services/broadcastService";
+import { campaignService } from "../../services/campaignService";
 import {
     setAccountReviewRequired,
     getAccountReviewRequired,
@@ -74,6 +77,8 @@ export default function BrandsPage() {
     const [pricingPlanType, setPricingPlanType] = useState<
         "transactional" | "marketing" | null
     >(null);
+    const [currentPlanTierId, setCurrentPlanTierId] = useState<number | null>(null);
+    const [currentPlanTierName, setCurrentPlanTierName] = useState<string | undefined>(undefined);
 
     useEffect(() => {
         const init = async () => {
@@ -91,6 +96,22 @@ export default function BrandsPage() {
         };
         init();
     }, []);
+
+    // Fetch current plan info for the active brand
+    useEffect(() => {
+        if (activeBrand?.id) {
+            planUsageService.getBrandPlanUsage(activeBrand.id)
+                .then((brandPlan) => {
+                    if (brandPlan) {
+                        setCurrentPlanTierId(brandPlan.plan_tier_id);
+                        setCurrentPlanTierName(brandPlan.tier_name);
+                    }
+                })
+                .catch((error) => {
+                    console.error("Failed to fetch brand plan usage:", error);
+                });
+        }
+    }, [activeBrand?.id]);
 
     // Load active brand when brandId is in URL
     useEffect(() => {
@@ -231,14 +252,14 @@ export default function BrandsPage() {
                 b.unsuscribe_information ??
                 footerBlock.unsubscribeText ??
                 footerBlock.unsuscribe_information ??
-                "",
+                undefined,
             companyName:
                 footerBlock.companyName ??
                 b.company_name ??
                 addressLines[0] ??
-                "",
-            address: footerBlock.address ?? addressLines[1] ?? "",
-            cityStateZip: footerBlock.cityStateZip ?? addressLines[2] ?? "",
+                undefined,
+            address: footerBlock.address ?? addressLines[1] ?? undefined,
+            cityStateZip: footerBlock.cityStateZip ?? addressLines[2] ?? undefined,
             removeBadge:
                 footerBlock.removeBadge ?? b.newsletter_badge === false, // Hide badge only if newsletter_badge is explicitly false
         };
@@ -387,7 +408,39 @@ export default function BrandsPage() {
         try {
             const data = await brandService.listBrands();
             console.log("Fetched brands raw:", data);
-            setBrands(data.map(normalizeBrand));
+
+            // Fetch plan usage data to enrich brands with contact limits
+            const usageData = await planUsageService.getPlanUsage();
+
+            // Fetch campaign and broadcast counts for each brand (to match Total Email Sent)
+            const emailCounts = await Promise.all(
+                data.map(async (brand) => {
+                    try {
+                        const [campaigns, broadcasts] = await Promise.all([
+                            campaignService.getBrandCampaigns(brand.id),
+                            broadcastService.getBrandBroadcasts(brand.id),
+                        ]);
+                        return { brandId: brand.id, count: campaigns.length + broadcasts.length };
+                    } catch (error) {
+                        console.error(`Failed to fetch emails for brand ${brand.id}:`, error);
+                        return { brandId: brand.id, count: 0 };
+                    }
+                })
+            );
+
+            const enrichedBrands = data.map(normalizeBrand).map((brand) => {
+                const brandUsage = usageData.brands.find(b => b.brand_id === brand.id);
+                const emailCount = emailCounts.find(ec => ec.brandId === brand.id)?.count ?? 0;
+                return {
+                    ...brand,
+                    contactLimit: brandUsage?.contact_limit,
+                    contactsUsed: brandUsage?.contact_limit === -1 ? 0 : usageData.usage.contacts,
+                    contactLimitUnlimited: brandUsage?.contact_limit === -1,
+                    sentNewslettersCount: emailCount,
+                };
+            });
+
+            setBrands(enrichedBrands);
         } catch (error) {
             console.error("Failed to load brands", error);
         } finally {
@@ -1120,6 +1173,7 @@ export default function BrandsPage() {
                                 setPricingPlanType(planType)
                             }
                             onViewPlans={() => setPricingPlanType("marketing")}
+                            brandId={activeBrand.id}
                         />
                     )}
                 </div>
@@ -1137,13 +1191,11 @@ export default function BrandsPage() {
                 <PricingModal
                     initialPlanType={pricingPlanType}
                     onClose={() => setPricingPlanType(null)}
+                    brandId={activeBrand?.id}
+                    currentPlanTierId={currentPlanTierId}
+                    currentPlanTierName={currentPlanTierName}
                     onSelectPlan={(planType, planName) => {
-                        // TODO: call the real upgrade/checkout endpoint once it exists.
-                        console.log(
-                            "[BrandsPage] Selected plan:",
-                            planType,
-                            planName,
-                        );
+                        // Payment is now handled inside PricingModal
                         setPricingPlanType(null);
                     }}
                 />

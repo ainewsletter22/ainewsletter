@@ -15,7 +15,7 @@ type AIStep = "config" | "content" | "schedule" | "loading";
 
 interface Props {
   onClose: () => void;
-  onDone: (prefilled: { subject: string; body: string; preview?: string; aiResult?: Record<string, unknown>; draftId?: number }) => void;
+  onDone: (prefilled: { subject: string; body: string; preview?: string; aiResult?: Record<string, unknown>; draftId?: number; name?: string; from?: string }) => void;
   brandId?: number;
   domainId?: number;
 }
@@ -774,6 +774,8 @@ export function AIAgentFlow({ onClose, onDone, brandId: propBrandId, domainId: p
         subject: nextSubject,
         body: nextBody,
         preview: nextPreview,
+        name: agentForm.senderName,
+        from: undefined, // Will be filled from brand defaults in EmailComposerModal
         aiResult: {
           ...resultPayload,
           start_date: start_date_combined,

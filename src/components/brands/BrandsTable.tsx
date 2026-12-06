@@ -92,9 +92,7 @@ function BrandsTable({ brands, onView, onEdit, onDelete, onCreate }: Props) {
                     <tbody>
                         {filtered.map((b, i) => {
                             const name = b.name ?? "(unnamed)";
-                            const totalCampaigns = Number(
-                                b.totalCampaigns ?? 0,
-                            );
+                            const sentNewslettersCount = b.sentNewslettersCount ?? 0;
                             const sendsVia = b.sendsVia ?? "";
                             const dateCreated = b.dateCreated ?? "";
                             const sendingLimit = b.sendingLimit ?? {
@@ -102,6 +100,9 @@ function BrandsTable({ brands, onView, onEdit, onDelete, onCreate }: Props) {
                                 emailsPerMonth: 0,
                                 currentlyUsed: 0,
                             };
+                            const contactLimit = b.contactLimit ?? 0;
+                            const contactsUsed = b.contactsUsed ?? 0;
+                            const isUnlimited = b.contactLimitUnlimited ?? false;
 
                             return (
                                 <tr
@@ -138,9 +139,9 @@ function BrandsTable({ brands, onView, onEdit, onDelete, onCreate }: Props) {
                                         {dateCreated}
                                     </td>
                                     <td className="px-4 py-3">
-                                        {totalCampaigns > 0 ? (
+                                        {sentNewslettersCount > 0 ? (
                                             <span className="text-sm text-blue-600 font-medium">
-                                                {totalCampaigns.toLocaleString()}
+                                                {sentNewslettersCount.toLocaleString()}
                                             </span>
                                         ) : (
                                             <span className="text-sm text-amber-500 font-medium">
@@ -152,32 +153,24 @@ function BrandsTable({ brands, onView, onEdit, onDelete, onCreate }: Props) {
                                         {sendsVia}
                                     </td>
                                     <td className="px-4 py-3 text-sm">
-                                        {sendingLimit.limitType ===
-                                        "Unlimited" ? (
+                                        {isUnlimited ? (
                                             <span className="text-blue-600 font-medium">
                                                 ∞ Unlimited
                                             </span>
                                         ) : (
                                             <span className="text-blue-600 font-medium">
-                                                {(
-                                                    sendingLimit.emailsPerMonth ??
-                                                    0
-                                                ).toLocaleString()}
+                                                {contactLimit.toLocaleString()}
                                             </span>
                                         )}
                                     </td>
                                     <td className="px-4 py-3 text-sm">
-                                        {sendingLimit.limitType ===
-                                        "Unlimited" ? (
+                                        {isUnlimited ? (
                                             <span className="text-blue-600 font-medium">
                                                 ∞ Unlimited
                                             </span>
                                         ) : (
                                             <span className="text-blue-600 font-medium">
-                                                {(
-                                                    sendingLimit.currentlyUsed ??
-                                                    0
-                                                ).toLocaleString()}
+                                                {contactsUsed.toLocaleString()}
                                             </span>
                                         )}
                                     </td>

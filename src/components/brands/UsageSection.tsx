@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import type { SendVia } from "../../types/Types";
 import { brandService } from "../../services/brandService";
+import { paymentService } from "../../services/paymentService";
+import { planUsageService, type BrandUsage, type PlanUsageUsage, type PlanUsageLimits } from "../../services/planUsageService";
 
 // ─── Shared bits ────────────────────────────────────────────────────────────
 
@@ -25,11 +27,11 @@ function StatRow({
 }: {
   label: string;
   value: number | "Unlimited";
-  max?: number;
+  max?: number | "Unlimited";
   tone?: "default" | "danger" | "success";
 }) {
-  const isUnlimited = value === "Unlimited";
-  const pct = isUnlimited ? 0 : max ? (value / max) * 100 : 0;
+  const isUnlimited = value === "Unlimited" || max === "Unlimited";
+  const pct = isUnlimited ? 0 : max && typeof max === "number" ? (value / max) * 100 : 0;
   return (
     <div className="py-2.5">
       <div className="flex items-baseline justify-between mb-1.5">
@@ -126,9 +128,32 @@ export function UsageSection({ brandId, sendVia, onSendViaChange, onUpgrade }: U
   const [payAsYouGoAutomations, setPayAsYouGoAutomations] = useState(true);
   const [extraDomains, setExtraDomains] = useState(false);
   const [switching, setSwitching] = useState(false);
+  const [requestingDedicatedIp, setRequestingDedicatedIp] = useState(false);
+  const [brandUsage, setBrandUsage] = useState<BrandUsage | null>(null);
+  const [overallUsage, setOverallUsage] = useState<PlanUsageUsage | null>(null);
+  const [limits, setLimits] = useState<PlanUsageLimits | null>(null);
+  const [loadingUsage, setLoadingUsage] = useState(false);
 
   const isTransactional = sendVia === "broadcast";
   const targetMode: SendVia = isTransactional ? "campaign" : "broadcast";
+
+  // Fetch brand usage data
+  useEffect(() => {
+    setLoadingUsage(true);
+    planUsageService.getBrandPlanUsageWithUsage(brandId)
+      .then(({ brandUsage, overallUsage, limits }) => {
+        setBrandUsage(brandUsage);
+        setOverallUsage(overallUsage);
+        setLimits(limits);
+        console.log("Usage data:", { brandUsage, overallUsage, limits });
+      })
+      .catch((error) => {
+        console.error("Failed to fetch brand usage:", error);
+      })
+      .finally(() => {
+        setLoadingUsage(false);
+      });
+  }, [brandId]);
 
   const handleSwitchAccountType = async () => {
     setSwitching(true);
@@ -142,9 +167,25 @@ export function UsageSection({ brandId, sendVia, onSendViaChange, onUpgrade }: U
     }
   };
 
+  const handleRequestDedicatedIp = async () => {
+    setRequestingDedicatedIp(true);
+    try {
+      const { checkout_url } = await paymentService.initializePayment({
+        payment_type: "dedicated_ip",
+      });
+      // Open checkout in new tab
+      window.open(checkout_url, "_blank");
+    } catch (error) {
+      console.error("Failed to initialize dedicated IP payment:", error);
+      alert("Failed to initialize payment. Please try again.");
+    } finally {
+      setRequestingDedicatedIp(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
-      <UsageCard
+      {/* <UsageCard
         title="Transactional"
         description="Integrate email into your app using the Newsletter API or SMTP interface"
         planLabel="Scale"
@@ -175,12 +216,12 @@ export function UsageSection({ brandId, sendVia, onSendViaChange, onUpgrade }: U
           <StatRow label="Daily Limit" value="Unlimited" />
         </div>
         
-      </UsageCard>
+      </UsageCard> */}
 
       <UsageCard
         title="Marketing"
         description="Design and send marketing emails using broadcasts and audiences"
-        planLabel="Free"
+        planLabel={brandUsage?.tier_name || "Free"}
         action={
           <button
             onClick={() => onUpgrade("marketing")}
@@ -191,17 +232,35 @@ export function UsageSection({ brandId, sendVia, onSendViaChange, onUpgrade }: U
         }
       >
         <div className="px-5 py-3">
-          <StatRow label="Contacts Limit" value={MOCK_USAGE.marketing.contactsUsed} max={MOCK_USAGE.marketing.contactsLimit} tone="danger" />
+          <StatRow
+            label="Contacts Limit"
+            value={overallUsage?.contacts === -1 ? "Unlimited" : overallUsage?.contacts || 0}
+            max={limits?.contacts === -1 ? "Unlimited" : limits?.contacts ?? brandUsage?.contact_limit}
+            tone="danger"
+          />
         </div>
         <div className="px-5 py-3">
-          <StatRow label="Segments Limit" value={MOCK_USAGE.marketing.segmentsUsed} max={MOCK_USAGE.marketing.segmentsLimit} tone="success" />
+          <StatRow
+            label="Segments Limit"
+            value={overallUsage?.segments === -1 ? "Unlimited" : overallUsage?.segments || 0}
+            max={limits?.segments === -1 ? "Unlimited" : limits?.segments ?? brandUsage?.domain_limit}
+            tone="success"
+          />
+        </div>
+        <div className="px-5 py-3">
+          <StatRow
+            label="Brands Limit"
+            value={overallUsage?.brands === -1 ? "Unlimited" : overallUsage?.brands || 0}
+            max={limits?.brands === -1 ? "Unlimited" : limits?.brands}
+            tone="default"
+          />
         </div>
         <div className="px-5 py-3">
           <StatRow label="Broadcast Limit" value="Unlimited" />
         </div>
       </UsageCard>
 
-      <UsageCard
+      {/* <UsageCard
         title="Team"
         description="Understand the quotas and limits of your team"
         planLabel="Scale"
@@ -220,10 +279,10 @@ export function UsageSection({ brandId, sendVia, onSendViaChange, onUpgrade }: U
         <div className="px-5 py-3">
           <StatRow label="Domains" value="Unlimited" />
         </div>
-      </UsageCard>
+      </UsageCard> */}
 
       {/* Pay-as-you-go */}
-      <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+      {/* <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.4fr] gap-6">
           <div>
             <div className="flex items-center gap-2">
@@ -255,7 +314,7 @@ export function UsageSection({ brandId, sendVia, onSendViaChange, onUpgrade }: U
             </div>
           </div>
         </div>
-      </div>
+      </div> */}
 
       {/* Add-ons */}
       <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
@@ -272,7 +331,7 @@ export function UsageSection({ brandId, sendVia, onSendViaChange, onUpgrade }: U
               </div>
               <ToggleSwitch checked={extraDomains} onChange={setExtraDomains} />
             </div>
-            <div className="flex flex-col items-start justify-between gap-4">
+            {/* <div className="flex flex-col items-start justify-between gap-4">
               <div>
                 <p className="text-sm font-semibold text-gray-900">Dedicated IPs – $45 / Mo</p>
                 <p className="mt-0.5 text-xs text-gray-500 leading-5 max-w-sm">
@@ -281,8 +340,12 @@ export function UsageSection({ brandId, sendVia, onSendViaChange, onUpgrade }: U
                 </p>
                 <p className="mt-1 text-xs text-gray-400">Check if a dedicated IP would be right for you</p>
               </div>
-              <button className="shrink-0 rounded-md border-2 border-gray-200 bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-200 transition-colors">
-                Request dedicated IP
+              <button
+                onClick={handleRequestDedicatedIp}
+                disabled={requestingDedicatedIp}
+                className="shrink-0 rounded-md border-2 border-gray-200 bg-gray-100 px-2 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-200 transition-colors disabled:opacity-50"
+              >
+                {requestingDedicatedIp ? "Processing..." : "Request dedicated IP"}
               </button>
             </div>
             <div className="flex flex-col items-start justify-between gap-4">
@@ -297,7 +360,7 @@ export function UsageSection({ brandId, sendVia, onSendViaChange, onUpgrade }: U
               >
                 {switching ? "Switching…" : "Activate"}
               </button>
-            </div>
+            </div> */}
           </div>
         </div>
       </div>

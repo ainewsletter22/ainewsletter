@@ -11,7 +11,7 @@ interface Subscription {
 
 // TODO: replace with real subscription data from the billing service once it exists.
 const MOCK_SUBSCRIPTIONS: Subscription[] = [
-  { key: "transactional", name: "Transactional", renews: "Sep 11", quantityLabel: "500,000 Contacts", priceLabel: "$350 / mo", priceValue: 350 },
+  // { key: "transactional", name: "Transactional", renews: "Sep 11", quantityLabel: "500,000 Contacts", priceLabel: "$350 / mo", priceValue: 350 },
   { key: "marketing", name: "Marketing", quantityLabel: "1,000 Emails", priceLabel: "$0 / mo", priceValue: 0 },
 ];
 
@@ -22,12 +22,14 @@ interface BillingSectionProps {
   onSelectSendVia: (sendVia: "campaign" | "broadcast") => void;
   onUpgrade: (planType: "transactional" | "marketing") => void;
   onViewPlans: () => void;
+  brandId?: number;
 }
 
-export function BillingSection({ billingEmail, sendVia = "campaign", onSaveBillingEmail, onSelectSendVia, onUpgrade, onViewPlans }: BillingSectionProps) {
+export function BillingSection({ billingEmail, sendVia = "campaign", onSaveBillingEmail, onSelectSendVia, onUpgrade, onViewPlans, brandId }: BillingSectionProps) {
   const [openMenu, setOpenMenu] = useState<Subscription["key"] | null>(null);
   const [email, setEmail] = useState(billingEmail);
   const [saving, setSaving] = useState(false);
+  const [upgrading, setUpgrading] = useState<Subscription["key"] | null>(null);
 
   const total = MOCK_SUBSCRIPTIONS.reduce((sum, s) => sum + s.priceValue, 0);
 
@@ -37,6 +39,25 @@ export function BillingSection({ billingEmail, sendVia = "campaign", onSaveBilli
       await onSaveBillingEmail(email);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleUpgradeSubscription = async (subKey: Subscription["key"]) => {
+    if (!brandId) {
+      alert("Brand ID is required for plan upgrade");
+      return;
+    }
+
+    setUpgrading(subKey);
+    try {
+      // For now, this will open the pricing modal
+      // The actual payment flow will be handled in the PricingModal
+      onUpgrade(subKey === "transactional" ? "transactional" : "marketing");
+    } catch (error) {
+      console.error("Failed to upgrade subscription:", error);
+      alert("Failed to upgrade subscription. Please try again.");
+    } finally {
+      setUpgrading(null);
     }
   };
 
@@ -100,11 +121,12 @@ export function BillingSection({ billingEmail, sendVia = "campaign", onSaveBilli
                         onClick={(e) => {
                           e.stopPropagation();
                           setOpenMenu(null);
-                          onUpgrade(sub.key === "transactional" ? "transactional" : "marketing");
+                          handleUpgradeSubscription(sub.key);
                         }}
-                        className="block w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
+                        disabled={upgrading === sub.key}
+                        className="block w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                       >
-                        Upgrade subscription
+                        {upgrading === sub.key ? "Processing..." : "Upgrade subscription"}
                       </button>
                     </div>
                   )}

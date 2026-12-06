@@ -12,6 +12,7 @@ import BrandsPage from './pages/protected/BrandsPage';
 import AccountReviewPage from './pages/protected/AccountReviewPage';
 import SubmissionReviewPage from './pages/protected/SubmissionReviewPage';
 import ResetPassword from './pages/public/ResetPassword';
+import PaymentCallbackPage from './pages/public/PaymentCallbackPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import PublicRoute from './components/PublicRoute';
 import { useEffect } from 'react';
@@ -45,6 +46,9 @@ function App() {
           <Route path="/confirm-email/:token" element={<ConfirmEmail />} />
           <Route path="/reset-password/:token" element={<ResetPassword />} />
         </Route>
+
+        {/* Public Routes (Accessible to both authenticated and unauthenticated users) */}
+        <Route path="/payment/callback" element={<PaymentCallbackPage />} />
         
         {/* Protected Routes (Authenticated Only) */}
         <Route element={<ProtectedRoute />}>

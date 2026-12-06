@@ -72,7 +72,7 @@ export function ResendSyncManagement({
         } catch (error: any) {
             console.error("Failed to delete from Email Server:", error);
 
-            const errorMessage = error?.response?.data?.message || error?.message || "Failed to remove synced data from Resend. Please try again.";
+            const errorMessage = error?.response?.data?.message || error?.message || "Failed to remove synced data from Email Server. Please try again.";
             setMessage({
                 type: "error",
                 text: errorMessage,

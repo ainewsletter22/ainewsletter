@@ -1,6 +1,6 @@
 import Link from "@tiptap/extension-link";
 import Image from "@tiptap/extension-image";
-import { mergeAttributes } from "@tiptap/core";
+import { Extension, mergeAttributes } from "@tiptap/core";
 import { TextStyle } from "@tiptap/extension-text-style";
 
 // Requirement #3: a link is always blue and its color can't be independently
@@ -103,5 +103,69 @@ export const FontSize = TextStyle.extend({
         },
       },
     };
+  },
+});
+
+// Font family lives on the same textStyle mark as FontSize/Color, so it
+// serializes as an inline style (survives email clients). Requires
+// `npm install @tiptap/extension-font-family`.
+// Usage in ComposerRichTextEditor: add FontFamily to extensions, then
+// editor.chain().focus().setFontFamily("Arial").run().
+
+// Indent / outdent for paragraphs and headings. Stored as a margin-left in
+// em steps so it is plain inline CSS in the sent email. List items already
+// nest via sinkListItem/liftListItem (handled in the handle, not here).
+const INDENT_STEP_EM = 2;
+const INDENT_MAX = 6;
+
+declare module "@tiptap/core" {
+  interface Commands<ReturnType> {
+    indent: {
+      indent: () => ReturnType;
+      outdent: () => ReturnType;
+    };
+  }
+}
+
+export const Indent = Extension.create({
+  name: "indent",
+  addOptions() {
+    return { types: ["paragraph", "heading"] };
+  },
+  addGlobalAttributes() {
+    return [
+      {
+        types: this.options.types as string[],
+        attributes: {
+          indent: {
+            default: 0,
+            parseHTML: (element: HTMLElement) => {
+              const match = /^(\d+(?:\.\d+)?)em$/.exec(element.style.marginLeft || "");
+              return match ? Math.round(Number.parseFloat(match[1]) / INDENT_STEP_EM) : 0;
+            },
+            renderHTML: (attributes: Record<string, unknown>) =>
+              attributes.indent ? { style: `margin-left:${(attributes.indent as number) * INDENT_STEP_EM}em` } : {},
+          },
+        },
+      },
+    ];
+  },
+  addCommands() {
+    const shift = (delta: number) => () => ({ state, dispatch }: any) => {
+      const { from, to } = state.selection;
+      let changed = false;
+      const tr = state.tr;
+      state.doc.nodesBetween(from, to, (node: any, pos: number) => {
+        if (!(this.options.types as string[]).includes(node.type.name)) return;
+        const next = Math.max(0, Math.min(INDENT_MAX, (node.attrs.indent || 0) + delta));
+        if (next !== (node.attrs.indent || 0)) {
+          tr.setNodeMarkup(pos, undefined, { ...node.attrs, indent: next });
+          changed = true;
+        }
+      });
+      if (changed && dispatch) dispatch(tr);
+      return changed;
+    };
+    return { indent: shift(1), outdent: shift(-1) };
   },
 });

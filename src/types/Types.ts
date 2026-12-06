@@ -290,6 +290,12 @@ export interface Brand {
   unsuscribe_information?: string;
   footer_address?: string;
   newsletter_badge?: boolean;
+  // Plan usage data
+  contactLimit?: number;
+  contactsUsed?: number;
+  contactLimitUnlimited?: boolean;
+  // Newsletter count
+  sentNewslettersCount?: number;
 }
 
 export interface BrandFormValues {

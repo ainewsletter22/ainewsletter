@@ -1,9 +1,5 @@
-import type { MouseEvent } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import {
-  Bold,
-  Italic,
-  Underline as UnderlineIcon,
-  Strikethrough,
   AlignLeft,
   AlignCenter,
   AlignRight,
@@ -11,15 +7,109 @@ import {
   ListOrdered,
   Link as LinkIcon,
   Eraser,
+  Undo2,
+  Redo2,
+  IndentIncrease,
+  IndentDecrease,
+  Italic as _unused,
+  ChevronDown,
 } from "lucide-react";
 import type { ComposerEditorHandle } from "./ComposerRichTextEditor";
 
-// Shared external toolbar -- one instance mounted per side panel, driven by
-// whichever ComposerRichTextEditor last reported focus (activeEditorHandle
-// in ComposeStep). Every button calls the handle's own command methods
-// directly; there's no blockId/format-string dispatcher to keep in sync
-// with a live DOM node anymore (that dispatcher, and the execCommand calls
-// inside it, is what the old CustomToolbar did and is gone).
+// The handle has no line-height API yet. These optional members let the new
+// line-spacing button compile; add real implementations to the handle when ready.
+type EditorWithLineHeight = ComposerEditorHandle & {
+  getLineHeight?: () => string;
+  setLineHeight?: (value: string) => void;
+};
+
+const LINE_HEIGHTS = ["1.2", "1.5", "1.8"];
+
+const HEADING_OPTIONS: { value: number; label: string }[] = [
+  { value: 0, label: "H1" },
+  { value: 1, label: "H2" },
+  { value: 2, label: "H3" },
+  { value: 3, label: "H4" },
+  { value: 4, label: "H5" },
+  { value: 5, label: "H6" },
+  { value: 6, label: "H7" },
+];
+
+const FONT_OPTIONS: { value: string; label: string }[] = [
+  { value: "", label: "Default" },
+  { value: "Arial, Helvetica, sans-serif", label: "Arial" },
+  { value: "Helvetica, Arial, sans-serif", label: "Helvetica" },
+  { value: "Verdana, Geneva, sans-serif", label: "Verdana" },
+  { value: "Tahoma, Geneva, sans-serif", label: "Tahoma" },
+  { value: "'Trebuchet MS', Helvetica, sans-serif", label: "Trebuchet MS" },
+  { value: "Georgia, serif", label: "Georgia" },
+  { value: "'Times New Roman', Times, serif", label: "Times New Roman" },
+  { value: "'Courier New', Courier, monospace", label: "Courier New" },
+];
+
+const preventBlur = (event: MouseEvent<HTMLElement>) => {
+  const target = event.target as HTMLInputElement;
+  if (target.tagName === "INPUT" && target.type === "color") return;
+  event.preventDefault();
+};
+
+// Module scope on purpose: declaring these inside ComposerToolbar would remount them mid-click.
+function Btn({
+  onClick,
+  active,
+  activeClass = "text-green-600",
+  idleClass = "text-slate-700",
+  title,
+  children,
+  disabled,
+}: {
+  onClick: () => void;
+  active?: boolean;
+  activeClass?: string;
+  idleClass?: string;
+  title: string;
+  children: ReactNode;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onMouseDown={preventBlur}
+      onClick={onClick}
+      title={title}
+      className={`flex h-8 min-w-8 items-center justify-center rounded-md px-1 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent ${
+        active ? activeClass : idleClass
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+const Divider = ({ tall }: { tall?: boolean }) => (
+  <span
+    className={`mx-2 w-px shrink-0 bg-slate-200 ${tall ? "h-7" : "h-5"}`}
+    aria-hidden
+  />
+);
+
+const LineSpacingIcon = () => (
+  <svg
+    viewBox="0 0 24 24"
+    className="h-[18px] w-[18px]"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.75"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden
+  >
+    <path d="M7 4v16M4 7l3-3 3 3M4 17l3 3 3-3" />
+    <path d="M14 6h7M14 12h7M14 18h7" />
+  </svg>
+);
+
 export function ComposerToolbar({
   activeEditor,
   disabled,
@@ -27,128 +117,194 @@ export function ComposerToolbar({
   activeEditor: ComposerEditorHandle | null;
   disabled?: boolean;
 }) {
+  const editor = activeEditor as EditorWithLineHeight | null;
   const isDisabled = disabled || !activeEditor;
   const linkActive = activeEditor?.isLinkActive() ?? false;
+  const headingLevel = activeEditor?.getHeadingLevel() ?? 0;
+  const currentFont = activeEditor?.getFontFamily() ?? "";
 
-  const preventBlur = (event: MouseEvent<HTMLElement>) => {
-    const target = event.target as HTMLInputElement;
-    if (target.tagName === "INPUT" && target.type === "color") return;
-    event.preventDefault();
+  const fontValue = FONT_OPTIONS.some((o) => o.value === currentFont) ? currentFont : "";
+  const fontLabel = FONT_OPTIONS.find((o) => o.value === fontValue)?.label ?? "Default";
+
+  // Native <select> stays on top (invisible) for behavior; the visible label is custom.
+  const selectOverlay =
+    "absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed";
+
+  const cycleLineHeight = () => {
+    if (!editor?.setLineHeight) return;
+    const current = editor.getLineHeight?.() ?? "";
+    const next = LINE_HEIGHTS[(LINE_HEIGHTS.indexOf(current) + 1) % LINE_HEIGHTS.length];
+    editor.setLineHeight(next);
   };
 
-  const btnClass = (active?: boolean) =>
-    `flex h-8 min-w-8 items-center justify-center rounded-lg border px-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent ${
-      active ? "border-blue-200 bg-blue-50 text-blue-700" : "border-transparent text-slate-600 hover:bg-slate-100"
-    }`;
-
   return (
-    <div className={isDisabled ? "opacity-50" : undefined}>
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-1 rounded-xl border border-gray-200 bg-white p-2">
-          <button type="button" disabled={isDisabled} onMouseDown={preventBlur} onClick={() => activeEditor?.toggleBold()} className={btnClass(activeEditor?.isActive("bold"))} title="Bold">
-            <Bold className="h-4 w-4" />
-          </button>
-          <button type="button" disabled={isDisabled} onMouseDown={preventBlur} onClick={() => activeEditor?.toggleItalic()} className={btnClass(activeEditor?.isActive("italic"))} title="Italic">
-            <Italic className="h-4 w-4" />
-          </button>
-          <button type="button" disabled={isDisabled} onMouseDown={preventBlur} onClick={() => activeEditor?.toggleUnderline()} className={btnClass(activeEditor?.isActive("underline"))} title="Underline">
-            <UnderlineIcon className="h-4 w-4" />
-          </button>
-          <button type="button" disabled={isDisabled} onMouseDown={preventBlur} onClick={() => activeEditor?.toggleStrike()} className={btnClass(activeEditor?.isActive("strike"))} title="Strikethrough">
-            <Strikethrough className="h-4 w-4" />
-          </button>
-        </div>
+    <div className={`rounded-2xl bg-white pb-4 pt-4 px-0 ${isDisabled ? "opacity-60" : ""}`}>
+      <p className="mb-3 text-[15px] font-normal text-slate-400">Formatting</p>
 
-        <div className="flex flex-wrap items-center gap-4 rounded-xl border border-gray-200 bg-white p-2">
-          <label className="flex items-center gap-1.5 text-xs text-slate-600">
-            Text
-            <input
-              type="color"
-              disabled={isDisabled || linkActive}
-              onMouseDown={preventBlur}
-              onChange={(event) => activeEditor?.setColor(event.target.value)}
-              className="h-6 w-8 cursor-pointer rounded border border-gray-200 p-0 disabled:cursor-not-allowed"
-              title={linkActive ? "Links are always blue and can't be recolored" : "Text color"}
-            />
-          </label>
-          <label className="flex items-center gap-1.5 text-xs text-slate-600">
-            Size
-            <select
-              disabled={isDisabled || linkActive}
-              onChange={(event) => {
-                const size = event.target.value;
-                if (size === "normal") {
-                  activeEditor?.unsetFontSize();
-                } else {
-                  activeEditor?.setFontSize(size);
-                }
-              }}
-              className="h-6 cursor-pointer rounded border border-gray-200 px-2 text-xs disabled:cursor-not-allowed"
-              title={linkActive ? "Cannot change font size inside links" : "Font size"}
-            >
-              <option value="normal">Normal</option>
-              <option value="12px">Small</option>
-              <option value="14px">Medium</option>
-              <option value="16px">Large</option>
-              <option value="18px">X-Large</option>
-              <option value="24px">XX-Large</option>
-            </select>
-          </label>
-        </div>
+      {/* Row 1 */}
+      <div className="flex items-center flex-wrap">
+        <Btn disabled={isDisabled} onClick={() => activeEditor?.undo()} title="Undo" idleClass="text-slate-500">
+          <Undo2 className="h-4 w-4" strokeWidth={1.75} />
+        </Btn>
+        <Btn disabled={isDisabled} onClick={() => activeEditor?.redo()} title="Redo" idleClass="text-slate-500">
+          <Redo2 className="h-4 w-4" strokeWidth={1.75} />
+        </Btn>
+        <Divider />
 
-        {/* Requirement #1 */}
-        <div className="flex flex-wrap items-center gap-1 rounded-xl border border-gray-200 bg-white p-2">
-          <button type="button" disabled={isDisabled} onMouseDown={preventBlur} onClick={() => activeEditor?.setAlign("left")} className={btnClass(activeEditor?.isActive({ textAlign: "left" }))} title="Align left">
-            <AlignLeft className="h-4 w-4" />
-          </button>
-          <button type="button" disabled={isDisabled} onMouseDown={preventBlur} onClick={() => activeEditor?.setAlign("center")} className={btnClass(activeEditor?.isActive({ textAlign: "center" }))} title="Align center">
-            <AlignCenter className="h-4 w-4" />
-          </button>
-          <button type="button" disabled={isDisabled} onMouseDown={preventBlur} onClick={() => activeEditor?.setAlign("right")} className={btnClass(activeEditor?.isActive({ textAlign: "right" }))} title="Align right">
-            <AlignRight className="h-4 w-4" />
-          </button>
-        </div>
-
-        {/* Requirement #2 */}
-        <div className="flex flex-wrap items-center gap-1 rounded-xl border border-gray-200 bg-white p-2">
-          <button type="button" disabled={isDisabled} onMouseDown={preventBlur} onClick={() => activeEditor?.toggleBulletList()} className={btnClass(activeEditor?.isActive("bulletList"))} title="Bullet list">
-            <List className="h-4 w-4" />
-          </button>
-          <button type="button" disabled={isDisabled} onMouseDown={preventBlur} onClick={() => activeEditor?.toggleOrderedList()} className={btnClass(activeEditor?.isActive("orderedList"))} title="Numbered list">
-            <ListOrdered className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1 rounded-xl border border-gray-200 bg-white p-2">
-          <button
-            type="button"
+        {/* Heading: shows H with subscript level */}
+        <div className="relative flex h-8 w-5 shrink-0 items-center justify-between rounded-md  text-slate-800 hover:bg-slate-100">
+          <span className="text-[13px] leading-none">
+            {headingLevel === 0 ? (
+              "H"
+            ) : (
+              <>
+                H<sub className="text-[9px]">{headingLevel}</sub>
+              </>
+            )}
+          </span>
+          <ChevronDown className="h-3 w-3 text-slate-500" strokeWidth={1.75} />
+          <select
             disabled={isDisabled}
-            onMouseDown={preventBlur}
-            onClick={() => {
-              if (!activeEditor) return;
-              if (linkActive) {
-                activeEditor.unsetLink();
-                return;
-              }
-              const url = window.prompt("Link URL");
-              if (!url) return;
-              let absoluteUrl = url.trim();
-              if (absoluteUrl && !absoluteUrl.startsWith("http://") && !absoluteUrl.startsWith("https://")) {
-                absoluteUrl = `https://${absoluteUrl}`;
-              }
-              // Requirement #3: no color argument -- LockedColorLink owns
-              // the color entirely.
-              activeEditor.setLink(absoluteUrl);
-            }}
-            className={btnClass(linkActive)}
-            title={linkActive ? "Remove link" : "Insert link"}
+            value={headingLevel}
+            onChange={(e) => activeEditor?.setHeading(Number(e.target.value) as 0 | 1 | 2 | 3 | 4 | 5 | 6)}
+            className={selectOverlay}
+            title="Text style"
           >
-            <LinkIcon className="h-4 w-4" />
-          </button>
-          <button type="button" disabled={isDisabled} onMouseDown={preventBlur} onClick={() => activeEditor?.clearFormatting()} className={btnClass(false)} title="Clear formatting">
-            <Eraser className="h-4 w-4" />
-          </button>
+            {HEADING_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </select>
         </div>
+        <Divider />
+
+        {/* Font family */}
+        <div className="relative flex h-8 min-w-9 flex-1 items-center justify-between rounded-md  text-slate-800 hover:bg-slate-100">
+          <span className="truncate text-xs">{fontLabel}</span>
+          <ChevronDown className="h-3 w-3 shrink-0 text-slate-500" strokeWidth={1.75} />
+          <select
+            disabled={isDisabled || linkActive}
+            value={fontValue}
+            onChange={(e) => {
+              const family = e.target.value;
+              if (family) activeEditor?.setFontFamily(family);
+              else activeEditor?.unsetFontFamily();
+            }}
+            className={selectOverlay}
+            title={linkActive ? "Cannot change font inside links" : "Font"}
+          >
+            {FONT_OPTIONS.map((o) => (
+              <option key={o.label} value={o.value}>{o.label}</option>
+            ))}
+          </select>
+        </div>
+        <Divider />
+
+        {/* B / I / U as text glyphs */}
+        <Btn
+          disabled={isDisabled}
+          onClick={() => activeEditor?.toggleBold()}
+          active={activeEditor?.isActive("bold")}
+          activeClass="text-slate-900"
+          idleClass="text-slate-800"
+          title="Bold"
+        >
+          <span className="text-[13px] font-bold">B</span>
+        </Btn>
+        <Btn
+          disabled={isDisabled}
+          onClick={() => activeEditor?.toggleItalic()}
+          active={activeEditor?.isActive("italic")}
+          activeClass="text-slate-900"
+          idleClass="text-slate-500"
+          title="Italic"
+        >
+          <span className="font-serif text-[13px] italic">I</span>
+        </Btn>
+        <Btn
+          disabled={isDisabled}
+          onClick={() => activeEditor?.toggleUnderline()}
+          active={activeEditor?.isActive("underline")}
+          activeClass="text-slate-900"
+          idleClass="text-slate-500"
+          title="Underline"
+        >
+          <span className="text-[13px]  underline underline-offset-2">U</span>
+        </Btn>
+        <Divider />
+
+        {/* Text color: locked while inside a link */}
+        <label
+          className={`flex h-8 items-center gap-0.5 rounded-md px-1 hover:bg-slate-100 ${
+            isDisabled || linkActive ? "opacity-40" : ""
+          }`}
+          title={linkActive ? "Links are always blue and can't be recolored" : "Text color"}
+        >
+          <input
+            type="color"
+            disabled={isDisabled || linkActive}
+            onMouseDown={preventBlur}
+            onChange={(e) => activeEditor?.setColor(e.target.value)}
+            defaultValue="#2f6fdc"
+            className="h-4 w-4 cursor-pointer appearance-none rounded-sm border-0 bg-transparent p-0 disabled:cursor-not-allowed [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-sm [&::-webkit-color-swatch]:border-0"
+          />
+          <ChevronDown className="h-3 w-3 text-slate-500" strokeWidth={1.75} />
+        </label>
+      </div>
+
+      {/* Row 2 (spread across the width, no horizontal rule between rows) */}
+      <div className="mt-3 flex items-center gap-1 flex-wrap justify-between">
+        <Btn
+          active={linkActive}
+          title={linkActive ? "Remove link" : "Insert link"}
+          onClick={() => {
+            if (!activeEditor) return;
+            if (linkActive) {
+              activeEditor.unsetLink();
+              return;
+            }
+            const url = window.prompt("Link URL");
+            if (!url) return;
+            let absoluteUrl = url.trim();
+            if (absoluteUrl && !absoluteUrl.startsWith("http://") && !absoluteUrl.startsWith("https://")) {
+              absoluteUrl = `https://${absoluteUrl}`;
+            }
+            activeEditor.setLink(absoluteUrl);
+          }}
+        >
+          <LinkIcon className="h-[18px] w-[18px]" strokeWidth={1.75} />
+        </Btn>
+        <Btn disabled={isDisabled} onClick={() => activeEditor?.clearFormatting()} title="Clear formatting">
+          <Eraser className="h-[18px] w-[18px]" strokeWidth={1.75} />
+        </Btn>
+
+        <Btn disabled={isDisabled} onClick={() => activeEditor?.setAlign("left")} active={activeEditor?.isActive({ textAlign: "left" })} title="Align left">
+          <AlignLeft className="h-[18px] w-[18px]" strokeWidth={1.75} />
+        </Btn>
+        <Btn disabled={isDisabled} onClick={() => activeEditor?.setAlign("center")} active={activeEditor?.isActive({ textAlign: "center" })} title="Align center">
+          <AlignCenter className="h-[18px] w-[18px]" strokeWidth={1.75} />
+        </Btn>
+        <Btn disabled={isDisabled} onClick={() => activeEditor?.setAlign("right")} active={activeEditor?.isActive({ textAlign: "right" })} title="Align right">
+          <AlignRight className="h-[18px] w-[18px]" strokeWidth={1.75} />
+        </Btn>
+
+        <Btn disabled={isDisabled} onClick={cycleLineHeight} title="Line spacing">
+          <LineSpacingIcon />
+        </Btn>
+
+        <Divider tall />
+
+        <Btn disabled={isDisabled} onClick={() => activeEditor?.toggleBulletList()} active={activeEditor?.isActive("bulletList")} title="Bullet list">
+          <List className="h-[18px] w-[18px]" strokeWidth={1.75} />
+        </Btn>
+        <Btn disabled={isDisabled} onClick={() => activeEditor?.toggleOrderedList()} active={activeEditor?.isActive("orderedList")} title="Numbered list">
+          <ListOrdered className="h-[18px] w-[18px]" strokeWidth={1.75} />
+        </Btn>
+        <Btn disabled={isDisabled} onClick={() => activeEditor?.outdent()} title="Decrease indent">
+          <IndentDecrease className="h-[18px] w-[18px]" strokeWidth={1.75} />
+        </Btn>
+        <Btn disabled={isDisabled} onClick={() => activeEditor?.indent()} title="Increase indent">
+          <IndentIncrease className="h-[18px] w-[18px]" strokeWidth={1.75} />
+        </Btn>
       </div>
     </div>
   );
