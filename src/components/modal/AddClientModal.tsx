@@ -31,6 +31,8 @@ function AddClientModal({
         website: "",
     });
     const [error, setError] = useState("");
+    const [loading, setLoading] = useState(false);
+    // const [addError, setAddError] = useState("")
     const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => {
         setForm((f) => ({ ...f, [k]: e.target.value }));
         if (error) setError("");
@@ -47,7 +49,8 @@ function AddClientModal({
     };
 
     const handleSave = async () => {
-        setError("");
+        try{setError("");
+        setLoading(true)
         if (!form.businessName.trim() || !form.email.trim()) {
             setError("Client name and email are required.");
             return;
@@ -59,7 +62,13 @@ function AddClientModal({
         }
 
         await onAdd({ ...form, group: "Not Contacted", emailsSent: 0 });
-    };
+    }catch(error){
+        console.error(error)
+        setError("Failed to add client")
+    }
+    finally {
+            setLoading(false);
+        }};
 
     return (
         <Overlay>
@@ -70,7 +79,7 @@ function AddClientModal({
                     </h2>
                     <button
                         onClick={onClose}
-                        className="text-gray-400 hover:text-gray-600 text-2xl leading-none"
+                        className="text-gray-400 hover:text-gray-600 text-2xl leading-none cursor-pointer"
                     >
                         &times;
                     </button>
@@ -122,16 +131,17 @@ function AddClientModal({
                         />
                     </div>
                 </div>
-                {error || externalError ? (
-                    <div className="mb-4 text-sm text-red-600">
+                    {(error || externalError) && (
+                        <p className="mb-4 text-sm text-red-600">
                         {error || externalError}
-                    </div>
-                ) : null}
+                        </p>
+                    )}
                 <button
                     onClick={handleSave}
-                    className="bg-[#337DD3] hover:bg-[#0a65cd] text-white text-sm font-semibold px-5 py-2.5 rounded-lg transition-colors"
+                    disabled={loading}
+                    className="bg-[#337DD3] hover:bg-[#0a65cd] text-white text-sm font-semibold px-5 py-2.5 rounded-lg transition-colors cursor-pointer disabled:cursor-not-allowed"
                 >
-                    + Save Client
+                    {loading ? "Saving ..." : "Save Client"}
                 </button>
             </div>
         </Overlay>

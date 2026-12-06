@@ -7,7 +7,7 @@ import emailBadge from "../assets/emailBadge.svg";
 import emailBadgeLight from "../assets/emailBadgeLight.svg";
 import email from "../assets/email.svg";
 import exportContact from "../assets/exportContact.svg";
-import importContact from "../assets/importContact.svg";
+// import importContact from "../assets/importContact.svg";
 import searchIcon from "../assets/searchIconBAW.svg";
 import trashIcon from "../assets/trashIcon.svg";
 import editIcon from "../assets/editIcon.svg"; // Assuming this asset exists
@@ -17,6 +17,8 @@ import { AIAgentFlow } from "./modal/Aiagentflow";
 import { clientService } from "../services/clientService";
 import { brandService } from "../services/brandService";
 import { domainService } from "../services/domainService";
+import { useToast } from "./modal/ToastNotification";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 // type ImportFlow = "idle" | "step1" | "file" | "paste" | "success";
 
@@ -45,7 +47,7 @@ function ClientDetailView({
     folder,
     clients,
     onBack,
-    onAddClient,
+    // onAddClient, //merged addclient functionality into client import
     onImport,
     onDeleteClient,
     onUpdateClient,
@@ -80,6 +82,7 @@ function ClientDetailView({
     const exportRef = useRef<HTMLDivElement>(null);
     const clientsWithEmailCount = clients.filter((c) => c.email).length;
     const isClientsLoading = clients.length < folder.totalClients;
+    const {showToast, ToastNotification} = useToast()
 
     useEffect(() => {
         const handler = (e: MouseEvent) => {
@@ -363,7 +366,7 @@ function ClientDetailView({
             setShowExportOptions(false);
         } catch (error) {
             console.error("Export failed", error);
-            alert("Failed to export contacts. Please try again.");
+            showToast("Export failed. Please retry", "error")
         }
     };
 
@@ -471,7 +474,7 @@ function ClientDetailView({
                                     onClick={() =>
                                         setShowExportOptions(!showExportOptions)
                                     }
-                                    className="flex items-center gap-1.5 border border-gray-200 text-gray-600 text-xs font-semibold px-3 py-4 rounded-lg hover:bg-gray-50 transition-colors uppercase"
+                                    className="flex items-center gap-1.5 border border-gray-200 text-gray-600 text-xs font-semibold px-3 py-4 rounded-lg hover:bg-gray-50 transition-colors uppercase cursor-pointer"
                                 >
                                     <img
                                         src={exportContact}
@@ -506,23 +509,23 @@ function ClientDetailView({
                             <button
                                 onClick={onImport}
                                 disabled={isImporting}
-                                className="flex items-center gap-1.5 border border-gray-200 text-gray-600 text-xs font-semibold px-3 py-4 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
-                            >
-                                <img
+                                className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 cursor-pointer text-white text-xs font-semibold px-3 py-4 rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                                >
+                                {/* <img
                                     src={importContact}
                                     className="w-5 h-5"
                                     alt="Import Contact"
-                                />{" "}
+                                /> */}
                                 {isImporting
-                                    ? "IMPORTING..."
-                                    : "IMPORT CONTACT"}
+                                    ? "ADDING..."
+                                    : "+ ADD NEW CLIENT(S)"}
                             </button>
-                            <button
+                            {/* <button
                                 onClick={onAddClient}
                                 className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3 py-4 rounded-lg transition-colors"
-                            >
-                                + ADD NEW CLIENT
-                            </button>
+                                >
+                                + ADD NEW CLIENT(S)
+                            </button> */}
                             <span className="text-xs text-gray-400">Show</span>
                             <select
                                 value={show}
@@ -813,47 +816,61 @@ function ClientDetailView({
                         </table>
                     )}
 
-                    <div className="px-4 py-3 flex items-center justify-between border-t border-gray-100">
-                        <span className="text-sm text-gray-500">
+                                        
+                    <div className="px-4 py-3 flex flex-wrap sm:flex-nowrap items-center justify-end sm:justify-between gap-3 border-t border-gray-100">
+                        <span className="text-sm text-gray-500 mr-8 sm:mr-0">
                             Showing {(page - 1) * show + 1} to{" "}
                             {Math.min(page * show, filtered.length)} of{" "}
                             {filtered.length} entries
                         </span>
-                        <div className="flex items-center gap-1">
+
+                        <div className="flex items-center justify-end gap-1 w-full sm:w-auto">
                             <button
-                                onClick={() =>
-                                    setPage((p) => Math.max(1, p - 1))
-                                }
+                                onClick={() => setPage((p) => Math.max(1, p - 1))}
                                 disabled={page === 1}
-                                className="px-2 py-1 text-gray-400 hover:text-gray-700 disabled:opacity-30"
+                                className="px-2 py-1 text-gray-400 enabled:hover:text-gray-700 disabled:opacity-30 enabled:cursor-pointer"
                             >
-                                ←
+                                <ChevronLeft size={18} strokeWidth={1.8} />
                             </button>
+
                             {Array.from(
                                 { length: Math.min(totalPages, 6) },
-                                (_, i) => i + 1,
+                                (_, i) => {
+                                    let startPage = Math.max(
+                                        1,
+                                        Math.min(page - 2, totalPages - 5)
+                                    );
+
+                                    return startPage + i;
+                                }
                             ).map((p) => (
                                 <button
                                     key={p}
                                     onClick={() => setPage(p)}
-                                    className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors ${p === page ? "bg-blue-600 text-white" : "text-gray-500 hover:bg-gray-100"}`}
+                                    className={`w-8 h-8 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+                                        p === page
+                                            ? "bg-blue-600 text-white"
+                                            : "text-gray-500 hover:bg-gray-100"
+                                    }`}
                                 >
                                     {p}
                                 </button>
                             ))}
+
                             <button
-                                onClick={() =>
-                                    setPage((p) => Math.min(totalPages, p + 1))
-                                }
+                                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                                 disabled={page === totalPages}
-                                className="px-2 py-1 text-gray-400 hover:text-gray-700 disabled:opacity-30"
+                                className="px-2 py-1 text-gray-400 enabled:hover:text-gray-700 disabled:opacity-30 enabled:cursor-pointer"
                             >
-                                →
+                                <ChevronRight size={18} strokeWidth={1.8} />
                             </button>
                         </div>
                     </div>
+
                 </div>
             </div>
+                
+            <ToastNotification/>
 
             {showComposer && tempFolderId && selectedBrand && (
                 <EmailComposerModal

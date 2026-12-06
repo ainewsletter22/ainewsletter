@@ -17,6 +17,8 @@ import type {
     SavedClientRecord,
 } from "../../types/domain";
 import { buildClientPayloads } from "../../utils/importParser";
+import { useToast } from "../../components/modal/ToastNotification";
+import ConfirmModal from "../../components/modal/ConfirmModal";
 
 interface Folder {
     id: number;
@@ -25,9 +27,9 @@ interface Folder {
     createdDate: string;
 }
 
-type ImportFlow = "idle" | "step1" | "file" | "paste" | "review" | "success";
+type ImportFlow = "idle" | "step1" | "file" | "paste" | "manual" | "review" | "success";
 
-type ImportSource = "file" | "paste" | null;
+type ImportSource = "file" | "paste" | "manual" | null;
 
 function mapSavedClient(c: SavedClientRecord): ManagedClient {
     return {
@@ -63,24 +65,30 @@ export default function ManageClients() {
     const pendingRestoreId = useRef<string | null>(
         sessionStorage.getItem("selectedFolderId"),
     );
+    const [pendingAction, setPendingAction] = useState<{
+    title: string;
+    message: string;
+    run: () => void;
+    } | null>(null);
+
+    const confirmThen = (title: string, message: string, run: () => void) =>
+    setPendingAction({ title, message, run });
+    const { showToast, ToastNotification } = useToast();
+
 
     const fetchFolders = useCallback(async () => {
+        setIsLoadingFolders(true) //reload screen since brands take a while for changes to reflect
         try {
-            const [categories, stats] = await Promise.all([
-                clientService.getCategories(),
-                clientService.getSavedClients(),
-            ]);
+            const categories = await clientService.getCategories();
 
             const mapped = categories.map((f) => {
-                const count = stats.filter(
-                    (s) => Number(s.client_cat_id) === f.id,
-                ).length;
+                
                 const createdAt = f.created_at || f.createdAt;
-
+                console.log(f.client_count)
                 return {
                     id: f.id,
                     name: f.name,
-                    totalClients: count,
+                    totalClients: f.client_count ?? 0,
                     createdDate: createdAt
                         ? new Date(createdAt).toLocaleDateString("en-US", {
                               month: "2-digit",
@@ -151,12 +159,14 @@ export default function ManageClients() {
         try {
             if (editingFolder) {
                 await clientService.updateCategory(editingFolder.id, name, "");
+                showToast("updated successfully")
             } else {
                 await clientService.createCategory(name, "");
+                showToast("Folder added successfully")
             }
-            fetchFolders();
             setShowAddFolder(false);
             setEditingFolder(null);
+            fetchFolders();
         } catch (error) {
             console.error("Failed to save folder", error);
             const axiosError = error as
@@ -168,6 +178,7 @@ export default function ManageClients() {
             setFolderError(
                 serverMessage || "Failed to save folder. Please try again.",
             );
+            throw error
         }
     };
 
@@ -177,14 +188,14 @@ export default function ManageClients() {
     };
 
     const handleDeleteFolder = async (id: number) => {
-        if (!window.confirm("Are you sure you want to delete this folder?"))
-            return;
         try {
             await clientService.deleteCategory(id);
-            await fetchFolders();
+            showToast("folder deleted")
+            void fetchFolders();
             if (selectedFolder?.id === id) setSelectedFolder(null);
         } catch (error) {
             console.error("Failed to delete folder", error);
+            showToast("failed to delete", "error")
         }
     };
 
@@ -240,6 +251,8 @@ export default function ManageClients() {
                     ? { ...folder, totalClients: folder.totalClients + 1 }
                     : folder,
             );
+            setImportCount(1)
+            setImportFlow("success");
             setShowAddClient(false);
             setClientError("");
         } catch (error) {
@@ -265,15 +278,22 @@ export default function ManageClients() {
         id: number,
         payload: ClientUpdatePayload,
     ) => {
-        await clientService.updateClient(id, payload);
-        if (selectedFolder) {
-            fetchClients(selectedFolder.id);
+        try {
+            await clientService.updateClient(id, payload);
+
+            if (selectedFolder) {
+                await fetchClients(selectedFolder.id);
+            }
+
+            showToast("Updated successfully!");
+        } catch (error) {
+            console.error("Failed to update client", error);
+            showToast("Failed to update client", "error");
+            throw error;
         }
     };
 
     const handleDeleteClient = async (id: number) => {
-        if (!window.confirm("Are you sure you want to delete this client?"))
-            return;
         try {
             await clientService.deleteClient(id);
             setClients((prev) => prev.filter((client) => client.id !== id));
@@ -294,8 +314,10 @@ export default function ManageClients() {
                         : folder,
                 );
             }
+            showToast("deleted successfully")
         } catch (error) {
             console.error("Failed to delete client", error);
+            showToast("Failed to delete client, retry", "error")
         }
     };
 
@@ -380,7 +402,7 @@ export default function ManageClients() {
 
         if (duplicates.length > 0) {
             setIsImporting(false);
-            alert(
+            showToast(
                 `${duplicates.length} client(s) skipped due to duplicate emails in this folder: ${duplicates.slice(0, 5).join(", ")}${duplicates.length > 5 ? "..." : ""}`,
             );
             if (filteredClients.length === 0) return;
@@ -405,8 +427,8 @@ export default function ManageClients() {
                 "Failed to import contacts",
                 axiosError?.response?.data || error,
             );
-            alert(
-                `Failed to import contacts: ${serverMessage || "Please check your data and try again."}`,
+            showToast(
+                `Failed to import contacts: ${serverMessage || "Please check your data and try again."} `, "error"
             );
         }
     };
@@ -414,6 +436,8 @@ export default function ManageClients() {
     return (
         <>
             <DashboardHeader />
+
+            <ToastNotification/>
 
             {isLoadingFolders ? (
                 <div className="min-h-screen flex items-center justify-center px-4 py-8">
@@ -433,7 +457,13 @@ export default function ManageClients() {
                         setIsImporting(true);
                     }}
                     isImporting={isImporting}
-                    onDeleteClient={handleDeleteClient}
+                    onDeleteClient={(id) =>
+                        confirmThen(
+                            "Delete client?",
+                            "This client will be permanently deleted.",
+                            () => handleDeleteClient(id),
+                        )
+                    }
                     onUpdateClient={handleUpdateClient}
                 />
             ) : (
@@ -447,7 +477,13 @@ export default function ManageClients() {
                         );
                     }}
                     onEdit={handleEditFolder}
-                    onDelete={handleDeleteFolder}
+                    onDelete={(id) =>
+                        confirmThen(
+                            "Delete folder?",
+                            "This folder will be permanently deleted.",
+                            () => handleDeleteFolder(id),
+                        )
+                    }
                     onAddFolder={() => setShowAddFolder(true)}
                 />
             )}
@@ -486,6 +522,18 @@ export default function ManageClients() {
                         setImportSource(step);
                         setImportFlow(step);
                     }}
+                />
+            )}
+            {importFlow === "manual" && (
+                <AddClientModal
+                    onClose={() => {
+                        setImportFlow("idle");
+                        // setImportSource(null);
+                        setImportData(null);
+                        setIsImporting(false);
+                    }} 
+                    onAdd={handleAddClient}
+                    error={clientError}
                 />
             )}
             {importFlow === "file" && (
@@ -544,6 +592,17 @@ export default function ManageClients() {
                     }}
                 />
             )}
+        
+            <ConfirmModal
+            isOpen={!!pendingAction}
+            title={pendingAction?.title ?? ""}
+            message={pendingAction?.message ?? ""}
+            onConfirm={() => {
+                pendingAction?.run();
+                setPendingAction(null);
+            }}
+            onCancel={() => setPendingAction(null)}
+            />
         </>
     );
 }

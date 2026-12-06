@@ -187,7 +187,7 @@ export const DraftsTab = forwardRef<DraftsTabRef, Props>(({ onSelectDraft, brand
       {/* Stats + search */}
       <div className="flex items-center justify-between mb-5">
         <div className="flex items-center gap-3">
-          <div className="w-12 h-12 bg-blue-600 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md">
+          <div className="size-9 sm:size-11 shrink-0 bg-blue-600 rounded-full sm:p-3 flex items-center justify-center text-white font-bold text-lg shadow-md">
             {drafts.length}
           </div>
           <p className="text-sm font-semibold text-gray-800">Total Email Drafts</p>

@@ -16,6 +16,12 @@ import { restoreDraftLayout } from "../../utils/Draftlayout";
 import { campaignService } from "../../services/campaignService";
 import { broadcastService } from "../../services/broadcastService";
 import { draftService } from "../../services/draftService";
+import { TemplatePreviewModal } from "../../components/modal/TemplatePreviewModal"; 
+import heroPreview from "../../assets/Templates/EmailPreview-1.jpg"
+import portraitPreview from "../../assets/Templates/EmailPreview-2.jpg"
+import splitPreview from "../../assets/Templates/EmailPreview-3.jpg"
+import threeCardPreview from "../../assets/Templates/EmailPreview-4.jpg"
+import landscapePreview from "../../assets/Templates/EmailPreview-5.jpg"
 
 // ─── Active modal union ───────────────────────────────────────────────────────
 type ActiveModal =
@@ -40,6 +46,16 @@ type ActiveModal =
   | { type: "preview"; newsletter: Newsletter };
 
 type Tab = "newsletters" | "templates" | "drafts";
+
+// Template layout Preview
+const TEMPLATE_PREVIEWS: Record<number, { name: string; image: string }> = {
+  1: { name: "Hero banner layout", image: heroPreview },
+  2: { name: "Portrait-focused layout", image: portraitPreview },
+  3: { name: "Split image layout", image: splitPreview },
+  4: { name: "Three-card layout", image: threeCardPreview },
+  5: { name: "Landscape spotlight layout", image: landscapePreview },
+};
+
 
 // ─── Hero Banner ──────────────────────────────────────────────────────────────
 function HeroBanner({ onCreateNewsletter, brandName }: { onCreateNewsletter: () => void; brandName?: string }) {
@@ -75,6 +91,9 @@ export default function SendAINewsletterPage() {
   const [brand, setBrand] = useState<Brand | null>(null);
   const draftsTabRef = useRef<DraftsTabRef>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
+  const [previewTemplateId, setPreviewTemplateId] = useState<number | null>(null);
+  const templatePreview = previewTemplateId !== null ? TEMPLATE_PREVIEWS[previewTemplateId] : null;
+
 
   useEffect(() => {
     const loadBrand = async () => {
@@ -206,6 +225,11 @@ export default function SendAINewsletterPage() {
 
   const handleAIDone = (prefilled: { subject: string; body: string; preview?: string; aiResult?: Record<string, unknown>; draftId?: number }) => {
     setModal({ type: "composer", prefilled, templateId: 5, draftId: prefilled.draftId });
+  };
+
+  const handleTemplateClick = (template: number | { id: number }) => {// template click that opens a preview modal
+  const id = typeof template === "number" ? template : template.id;
+  setPreviewTemplateId(id);
   };
 
   const handleTemplateSelect = (template: number | { id: number }) => {
@@ -369,7 +393,7 @@ export default function SendAINewsletterPage() {
                   className={`pb-3 text-sm font-semibold transition-colors relative ${
                     activeTab === tab.id
                       ? "text-blue-600 border-b-2 border-blue-600 -mb-px"
-                      : "text-gray-500 hover:text-gray-700"
+                      : "text-gray-500 hover:text-gray-700 cursor-pointer"
                   }`}
                 >
                   {tab.label}
@@ -399,10 +423,20 @@ export default function SendAINewsletterPage() {
         )}
         {activeTab === "templates" && (
           <TemplatesTab
-            onSelectTemplate={handleTemplateSelect}
+            onSelectTemplate={handleTemplateClick}
             onCreateBlank={() => handleTemplateSelect(0)}
           />
         )}
+        <TemplatePreviewModal
+          open={templatePreview !== null}
+          templateName={templatePreview?.name ?? ""}
+          image={templatePreview?.image}  
+          onSelect={() => {
+            if (previewTemplateId !== null) handleTemplateSelect(previewTemplateId); // opens the composer as before
+            setPreviewTemplateId(null);
+          }}
+          onCancel={() => setPreviewTemplateId(null)}
+        />
         {activeTab === "drafts" && (
           <DraftsTab
             ref={draftsTabRef}
