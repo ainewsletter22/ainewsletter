@@ -1259,7 +1259,7 @@ export default function BrandsPage() {
                     brandId={activeBrand?.id}
                     currentPlanTierId={currentPlanTierId}
                     currentPlanTierName={currentPlanTierName}
-                    onSelectPlan={(planType, planName) => {
+                    onSelectPlan={() => {
                         // Payment is now handled inside PricingModal
                         setPricingPlanType(null);
                     }}

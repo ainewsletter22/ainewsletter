@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import type { SendVia } from "../../types/Types";
 import { brandService } from "../../services/brandService";
-import { paymentService } from "../../services/paymentService";
 import { planUsageService, type BrandUsage, type PlanUsageUsage, type PlanUsageLimits } from "../../services/planUsageService";
 
 // ─── Shared bits ────────────────────────────────────────────────────────────
@@ -115,31 +114,24 @@ interface UsageSectionProps {
   onUpgrade: (planType: "transactional" | "marketing") => void;
 }
 
-// TODO: wire these to real usage/billing endpoints once they exist — for now
-// this mirrors the figures from the approved design so the tab isn't empty.
-const MOCK_USAGE = {
-  transactional: { renews: "Sep 11", used: 455456, limit: 500000 },
-  marketing: { contactsUsed: 955, contactsLimit: 1000, segmentsUsed: 1, segmentsLimit: 3 },
-  team: { aiCreditsUsed: 0, aiCreditsLimit: 1000, automationsUsed: 0, automationsLimit: 10 },
-};
 
 export function UsageSection({ brandId, sendVia, onSendViaChange, onUpgrade }: UsageSectionProps) {
   const [payAsYouGoTransactional, setPayAsYouGoTransactional] = useState(false);
   const [payAsYouGoAutomations, setPayAsYouGoAutomations] = useState(true);
   const [extraDomains, setExtraDomains] = useState(false);
   const [switching, setSwitching] = useState(false);
-  const [requestingDedicatedIp, setRequestingDedicatedIp] = useState(false);
   const [brandUsage, setBrandUsage] = useState<BrandUsage | null>(null);
   const [overallUsage, setOverallUsage] = useState<PlanUsageUsage | null>(null);
   const [limits, setLimits] = useState<PlanUsageLimits | null>(null);
-  const [loadingUsage, setLoadingUsage] = useState(false);
 
   const isTransactional = sendVia === "broadcast";
   const targetMode: SendVia = isTransactional ? "campaign" : "broadcast";
 
+  console.log(payAsYouGoTransactional, setPayAsYouGoTransactional, payAsYouGoAutomations, setPayAsYouGoAutomations, switching)
+
+
   // Fetch brand usage data
   useEffect(() => {
-    setLoadingUsage(true);
     planUsageService.getBrandPlanUsageWithUsage(brandId)
       .then(({ brandUsage, overallUsage, limits }) => {
         setBrandUsage(brandUsage);
@@ -149,9 +141,6 @@ export function UsageSection({ brandId, sendVia, onSendViaChange, onUpgrade }: U
       })
       .catch((error) => {
         console.error("Failed to fetch brand usage:", error);
-      })
-      .finally(() => {
-        setLoadingUsage(false);
       });
   }, [brandId]);
 
@@ -167,21 +156,8 @@ export function UsageSection({ brandId, sendVia, onSendViaChange, onUpgrade }: U
     }
   };
 
-  const handleRequestDedicatedIp = async () => {
-    setRequestingDedicatedIp(true);
-    try {
-      const { checkout_url } = await paymentService.initializePayment({
-        payment_type: "dedicated_ip",
-      });
-      // Open checkout in new tab
-      window.open(checkout_url, "_blank");
-    } catch (error) {
-      console.error("Failed to initialize dedicated IP payment:", error);
-      alert("Failed to initialize payment. Please try again.");
-    } finally {
-      setRequestingDedicatedIp(false);
-    }
-  };
+  console.log(handleSwitchAccountType)
+
 
   return (
     <div className="space-y-4">

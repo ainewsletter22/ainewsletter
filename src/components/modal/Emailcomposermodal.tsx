@@ -599,7 +599,6 @@ const EditableTextBlock = memo(function EditableTextBlock({
   block,
   className,
   placeholder,
-  isActive,
   onBlockTextChange,
   onEditorFocus,
   onActivateBlock,
@@ -725,7 +724,6 @@ function TemplatePreviewCanvas({
     if (!blockId || !interactive) return <div className={className}>{content}</div>;
 
     const block = blocks.find((b) => b.id === blockId);
-    const isActive = activeBlockId === blockId;
 
     // If this is a removed image slot, clicking should restore it
     if (block?.role === "image" && block.removed) {
@@ -1098,80 +1096,6 @@ function TemplatePreviewCanvas({
 // CustomToolbar (blockId + execCommand-format-name dispatch) is gone along
 // with handleFormatText, since TipTap owns formatting state/commands itself.
 
-// ─── Draggable Component ──────────────────────────────────────────────────────────
-
-function Draggable({ children, initialPosition = { x: 0, y: 0 }, className = "" }: {
-  children: React.ReactNode;
-  initialPosition?: { x: number; y: number };
-  className?: string;
-}) {
-  const [position, setPosition] = useState(initialPosition);
-  const [isDragging, setIsDragging] = useState(false);
-  const dragRef = useRef<HTMLDivElement>(null);
-  const offsetRef = useRef({ x: 0, y: 0 });
-
-  const handleMouseDown = (e: React.MouseEvent<HTMLElement>) => {
-    if (!dragRef.current) return;
-    
-    const rect = dragRef.current.getBoundingClientRect();
-    offsetRef.current = {
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top,
-    };
-    
-    setIsDragging(true);
-    e.preventDefault();
-  };
-
-  useEffect(() => {
-    const handleMouseMove = (e: globalThis.MouseEvent) => {
-      if (!isDragging) return;
-      
-      const parentRect = dragRef.current?.parentElement?.getBoundingClientRect();
-      if (!parentRect) return;
-      
-      const newX = e.clientX - parentRect.left - offsetRef.current.x;
-      const newY = e.clientY - parentRect.top - offsetRef.current.y;
-      
-      setPosition({
-        x: Math.max(0, newX),
-        y: Math.max(0, newY),
-      });
-    };
-
-    const handleMouseUp = () => {
-      setIsDragging(false);
-    };
-
-    if (isDragging) {
-      window.addEventListener('mousemove', handleMouseMove);
-      window.addEventListener('mouseup', handleMouseUp);
-    }
-
-    return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
-    };
-  }, [isDragging]);
-
-  return (
-    <div
-      ref={dragRef}
-      className={className}
-      style={{
-        position: 'absolute',
-        left: position.x,
-        top: position.y,
-        cursor: isDragging ? 'grabbing' : 'grab',
-        userSelect: 'none',
-      }}
-      onMouseDown={handleMouseDown}
-    >
-      {children}
-    </div>
-  );
-}
-
 function ImageSlotInput({
   block,
   onCommit,
@@ -1179,7 +1103,6 @@ function ImageSlotInput({
   uploading,
   uploadError,
   onStyleChange,
-  onCommitCrop,
 }: {
   block: TemplateLayoutBlock;
   onCommit: (value: string) => void;
@@ -1187,7 +1110,6 @@ function ImageSlotInput({
   uploading: boolean;
   uploadError: string;
   onStyleChange: (updates: Partial<TemplateLayoutBlock>) => void;
-  onCommitCrop?: () => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -1429,7 +1351,7 @@ function EmailPreviewPane({
 // ─── Compose Step ─────────────────────────────────────────────────────────────
 
 function ComposeStep({
-    form, onChange, onNext, brandId, templateId, templateLayout, onTemplateLayoutChange, onRegisterCleanup, onSwitchToBlankTemplate, onSaveDraft, isAutoSaving, prefilled, categories, draftId, brand, nameFromManuallySet, setNameFromManuallySet, brandName, brandFromEmail,
+    form, onChange, onNext, brandId, templateId, templateLayout, onTemplateLayoutChange, onRegisterCleanup, onSwitchToBlankTemplate, onSaveDraft, isAutoSaving, prefilled, categories, draftId, brand, setNameFromManuallySet, brandName,
   }: {
     form: ComposeForm;
     onChange: <K extends keyof ComposeForm>(k: K, v: ComposeForm[K]) => void;
@@ -1459,10 +1381,8 @@ function ComposeStep({
     categories?: Category[];
     draftId?: number;
     brand?: Brand | null;
-    nameFromManuallySet?: boolean;
     setNameFromManuallySet?: (value: boolean) => void;
     brandName?: string;
-    brandFromEmail?: string;
   }) {
   const isBlankTemplate = !templateId || templateId === 0;
 
@@ -1489,7 +1409,7 @@ function ComposeStep({
   const [isSubjectRewriting, setIsSubjectRewriting] = useState(false);
   const [activeEditorHandle, setActiveEditorHandle] = useState<ComposerEditorHandle | null>(null);
   const [rewrittenText, setRewrittenText] = useState<string | null>(null);
-  const [brandInitial, setBrandInitial] = useState(getInitialLetter(brand?.fromName || "B"));
+  const [brandInitial] = useState(getInitialLetter(brand?.fromName || "B"));
   // Requirement #6: highlight text anywhere in the composer -> it flows into
   // the AI Writer prompt -> "Approve" writes the rewrite back into exactly
   // where it was highlighted, on whichever block it came from.
@@ -1995,6 +1915,8 @@ function ComposeStep({
       console.error('[EmailComposer] crop-on-commit failed', err);
     }
   };
+
+  console.log(commitImageCrop)
 
   // Requirement #3: shared write path for any layout change that might
   // remove the last remaining section. Centralized so both image removal
@@ -2521,7 +2443,7 @@ function ComposeStep({
                   </svg>
                 </button>
                 {showRecipientDropdown && (
-                  <div className="absolute top-full right-[-100px] mt-2 w-80 bg-white border border-gray-200 rounded-lg shadow-lg z-[100] max-h-60 overflow-y-auto">
+                  <div className="absolute top-full -right-25 mt-2 w-80 bg-white border border-gray-200 rounded-lg shadow-lg z-100 max-h-60 overflow-y-auto">
                     {categories?.length === 0 ? (
                       <p className="text-sm text-gray-400 p-3">No categories available</p>
                     ) : (
@@ -2574,7 +2496,7 @@ function ComposeStep({
       {isPreviewMode ? (
         <EmailPreviewPane
           form={form}
-          brandName={brandName}
+          brandName={brandName || ""}
           brandInitial={brandInitial}
           attachments={attachments}
           templateId={templateId}
@@ -2597,7 +2519,7 @@ function ComposeStep({
               <button
                 onClick={handleRewriteSubject}
                 disabled={isSubjectRewriting}
-                className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-gradient-to-b from-blue-500 via-blue-600 to-indigo-600 px-2 py-2 text-xs font-semibold text-white transition-all hover:from-blue-600 hover:via-indigo-700 hover:to-purple-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-linear-to-b from-blue-500 via-blue-600 to-indigo-600 px-2 py-2 text-xs font-semibold text-white transition-all hover:from-blue-600 hover:via-indigo-700 hover:to-purple-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <img src={aiWriter} className="h-5 w-5" alt="" />
                 {isSubjectRewriting ? "Rewriting..." : "Rewrite"}
@@ -2794,7 +2716,6 @@ function ComposeStep({
                             block={activeImageBlock}
                             onCommit={(nextValue) => updateActiveImageBlock({ imageUrl: nextValue })}
                             onUpload={handleImageUpload}
-                            onCommitCrop={() => commitImageCrop(activeBlockId!)}
                             uploading={uploadingImage}
                             uploadError={uploadError}
                             onStyleChange={updateActiveImageBlock}
@@ -3357,7 +3278,6 @@ export function EmailComposerModal({ onClose, prefilled, templateId, brand, draf
       footer: prefilled.footer,
       address: prefilled.address,
       templateLayout: prefilled.templateLayout,
-      templateId: prefilled.templateId,
       aiResult: prefilled.aiResult,
     });
     if (appliedPrefillSignatureRef.current === signature) {
@@ -3439,7 +3359,6 @@ export function EmailComposerModal({ onClose, prefilled, templateId, brand, draf
     // Always rebuild template layout when AI content is present
     if (aiResult) {
       const newLayout = safeBuildTemplateLayout(templateId, {
-        ...(aiResult ?? {}),
         headline: nextSubjectFromAi,
         preview: nextPreviewFromAi,
         body: nextBodyFromAi,
@@ -3926,10 +3845,8 @@ export function EmailComposerModal({ onClose, prefilled, templateId, brand, draf
             isAutoSaving={isAutoSaving}
             prefilled={prefilled}
             draftId={currentDraftId ?? undefined}
-            nameFromManuallySet={nameFromManuallySet}
             setNameFromManuallySet={setNameFromManuallySet}
             brandName={brandName}
-            brandFromEmail={brandFromEmail}
           />
         ) : (
           <ConfirmStep

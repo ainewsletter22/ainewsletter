@@ -35,18 +35,6 @@ const HEADING_OPTIONS: { value: number; label: string }[] = [
   { value: 6, label: "H7" },
 ];
 
-const FONT_OPTIONS: { value: string; label: string }[] = [
-  { value: "", label: "Default" },
-  { value: "Arial, Helvetica, sans-serif", label: "Arial" },
-  { value: "Helvetica, Arial, sans-serif", label: "Helvetica" },
-  { value: "Verdana, Geneva, sans-serif", label: "Verdana" },
-  { value: "Tahoma, Geneva, sans-serif", label: "Tahoma" },
-  { value: "'Trebuchet MS', Helvetica, sans-serif", label: "Trebuchet MS" },
-  { value: "Georgia, serif", label: "Georgia" },
-  { value: "'Times New Roman', Times, serif", label: "Times New Roman" },
-  { value: "'Courier New', Courier, monospace", label: "Courier New" },
-];
-
 const preventBlur = (event: MouseEvent<HTMLElement>) => {
   const target = event.target as HTMLInputElement;
   if (target.tagName === "INPUT" && target.type === "color") return;
@@ -97,7 +85,7 @@ const Divider = ({ tall }: { tall?: boolean }) => (
 const LineSpacingIcon = () => (
   <svg
     viewBox="0 0 24 24"
-    className="h-[18px] w-[18px]"
+    className="h-4.5 w-4.5"
     fill="none"
     stroke="currentColor"
     strokeWidth="1.75"
@@ -121,10 +109,6 @@ export function ComposerToolbar({
   const isDisabled = disabled || !activeEditor;
   const linkActive = activeEditor?.isLinkActive() ?? false;
   const headingLevel = activeEditor?.getHeadingLevel() ?? 0;
-  const currentFont = activeEditor?.getFontFamily() ?? "";
-
-  const fontValue = FONT_OPTIONS.some((o) => o.value === currentFont) ? currentFont : "";
-  const fontLabel = FONT_OPTIONS.find((o) => o.value === fontValue)?.label ?? "Default";
 
   // Native <select> stays on top (invisible) for behavior; the visible label is custom.
   const selectOverlay =
@@ -172,28 +156,6 @@ export function ComposerToolbar({
           >
             {HEADING_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>{o.label}</option>
-            ))}
-          </select>
-        </div>
-        <Divider />
-
-        {/* Font family */}
-        <div className="relative flex h-8 min-w-9 flex-1 items-center justify-between rounded-md  text-slate-800 hover:bg-slate-100">
-          <span className="truncate text-xs">{fontLabel}</span>
-          <ChevronDown className="h-3 w-3 shrink-0 text-slate-500" strokeWidth={1.75} />
-          <select
-            disabled={isDisabled || linkActive}
-            value={fontValue}
-            onChange={(e) => {
-              const family = e.target.value;
-              if (family) activeEditor?.setFontFamily(family);
-              else activeEditor?.unsetFontFamily();
-            }}
-            className={selectOverlay}
-            title={linkActive ? "Cannot change font inside links" : "Font"}
-          >
-            {FONT_OPTIONS.map((o) => (
-              <option key={o.label} value={o.value}>{o.label}</option>
             ))}
           </select>
         </div>
@@ -271,20 +233,20 @@ export function ComposerToolbar({
             activeEditor.setLink(absoluteUrl);
           }}
         >
-          <LinkIcon className="h-[18px] w-[18px]" strokeWidth={1.75} />
+          <LinkIcon className="h-4.5 w-4.5" strokeWidth={1.75} />
         </Btn>
         <Btn disabled={isDisabled} onClick={() => activeEditor?.clearFormatting()} title="Clear formatting">
-          <Eraser className="h-[18px] w-[18px]" strokeWidth={1.75} />
+          <Eraser className="h-4.5 w-4.5" strokeWidth={1.75} />
         </Btn>
 
         <Btn disabled={isDisabled} onClick={() => activeEditor?.setAlign("left")} active={activeEditor?.isActive({ textAlign: "left" })} title="Align left">
-          <AlignLeft className="h-[18px] w-[18px]" strokeWidth={1.75} />
+          <AlignLeft className="h-4.5 w-4.5" strokeWidth={1.75} />
         </Btn>
         <Btn disabled={isDisabled} onClick={() => activeEditor?.setAlign("center")} active={activeEditor?.isActive({ textAlign: "center" })} title="Align center">
-          <AlignCenter className="h-[18px] w-[18px]" strokeWidth={1.75} />
+          <AlignCenter className="h-4.5 w-4.5" strokeWidth={1.75} />
         </Btn>
         <Btn disabled={isDisabled} onClick={() => activeEditor?.setAlign("right")} active={activeEditor?.isActive({ textAlign: "right" })} title="Align right">
-          <AlignRight className="h-[18px] w-[18px]" strokeWidth={1.75} />
+          <AlignRight className="h-4.5 w-4.5" strokeWidth={1.75} />
         </Btn>
 
         <Btn disabled={isDisabled} onClick={cycleLineHeight} title="Line spacing">
@@ -294,16 +256,16 @@ export function ComposerToolbar({
         <Divider tall />
 
         <Btn disabled={isDisabled} onClick={() => activeEditor?.toggleBulletList()} active={activeEditor?.isActive("bulletList")} title="Bullet list">
-          <List className="h-[18px] w-[18px]" strokeWidth={1.75} />
+          <List className="h-4.5 w-4.5" strokeWidth={1.75} />
         </Btn>
         <Btn disabled={isDisabled} onClick={() => activeEditor?.toggleOrderedList()} active={activeEditor?.isActive("orderedList")} title="Numbered list">
-          <ListOrdered className="h-[18px] w-[18px]" strokeWidth={1.75} />
+          <ListOrdered className="h-4.5 w-4.5" strokeWidth={1.75} />
         </Btn>
         <Btn disabled={isDisabled} onClick={() => activeEditor?.outdent()} title="Decrease indent">
-          <IndentDecrease className="h-[18px] w-[18px]" strokeWidth={1.75} />
+          <IndentDecrease className="h-4.5 w-4.5" strokeWidth={1.75} />
         </Btn>
         <Btn disabled={isDisabled} onClick={() => activeEditor?.indent()} title="Increase indent">
-          <IndentIncrease className="h-[18px] w-[18px]" strokeWidth={1.75} />
+          <IndentIncrease className="h-4.5 w-4.5" strokeWidth={1.75} />
         </Btn>
       </div>
     </div>

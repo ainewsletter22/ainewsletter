@@ -100,6 +100,7 @@ function BrandsTable({ brands, onView, onEdit, onDelete, onCreate }: Props) {
                                 emailsPerMonth: 0,
                                 currentlyUsed: 0,
                             };
+                            console.log("sendingLimit", sendingLimit);
                             const contactLimit = b.contactLimit ?? 0;
                             const contactsUsed = b.contactsUsed ?? 0;
                             const isUnlimited = b.contactLimitUnlimited ?? false;
