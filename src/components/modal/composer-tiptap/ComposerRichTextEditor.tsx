@@ -5,7 +5,6 @@ import Underline from "@tiptap/extension-underline";
 import Color from "@tiptap/extension-color";
 import TextAlign from "@tiptap/extension-text-align";
 import Placeholder from "@tiptap/extension-placeholder";
-import FontFamily from "@tiptap/extension-font-family";
 import { LockedColorLink, ResizableLinkableImage, FontSize, Indent } from "./extensions";
 
 // The single editor engine for every editable region in the composer --
@@ -30,9 +29,6 @@ export type ComposerEditorHandle = {
   setColor: (color: string) => void;
   setFontSize: (size: string) => void;
   unsetFontSize: () => void;
-  setFontFamily: (family: string) => void;
-  unsetFontFamily: () => void;
-  getFontFamily: () => string;
   setHeading: (level: 0 | 1 | 2 | 3 | 4 | 5 | 6) => void; // 0 = normal paragraph
   getHeadingLevel: () => 0 | 1 | 2 | 3 | 4 | 5 | 6;
   indent: () => void;
@@ -97,7 +93,6 @@ export const ComposerRichTextEditor = forwardRef<ComposerEditorHandle, ComposerR
         }),
         Underline,
         FontSize,
-        FontFamily,
         Indent,
         Color,
         TextAlign.configure({ types: ["heading", "paragraph"] }),
@@ -175,12 +170,6 @@ export const ComposerRichTextEditor = forwardRef<ComposerEditorHandle, ComposerR
         unsetFontSize: () => {
           editor?.chain().focus().setMark("textStyle", { fontSize: null }).run();
         },
-          setFontFamily: (family) => {
-          if (!editor || editor.isActive("link")) return;
-          editor.chain().focus().setFontFamily(family).run();
-        },
-        unsetFontFamily: () => editor?.chain().focus().unsetFontFamily().run(),
-        getFontFamily: () => (editor?.getAttributes("textStyle")?.fontFamily as string | undefined) ?? "",
         setHeading: (level) => {
           if (!editor) return;
           if (level === 0) editor.chain().focus().setParagraph().run();
