@@ -78,7 +78,7 @@ export default function DashboardHeader() {
                     <span aria-hidden className="mr-1">
                         ⚠
                     </span>
-                    Your Account is temporarily suspended.{" "}
+                    Your brand is temporarily suspended.{" "}
                     <button
                         type="button"
                         onClick={() => navigate("/account-review")}

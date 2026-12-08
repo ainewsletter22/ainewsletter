@@ -161,11 +161,11 @@ export function PricingModal({ initialPlanType, onClose, onSelectPlan, brandId, 
 
   const selectedContactLimit = ticks[tickIndex] || 1000;
 
-  // Filter marketing plans based on selected contact limit
+  // Filter marketing plans based on selected contact limit - show only the matching plan
   const isMaxContactLimit = tickIndex === ticks.length - 1;
   const filteredMarketingPlans = marketingPlans.filter((plan) => {
     if (plan.num_of_contact_limit === -1) return isMaxContactLimit; // Enterprise only shows at max slider value
-    return plan.num_of_contact_limit <= selectedContactLimit;
+    return plan.num_of_contact_limit === selectedContactLimit;
   });
 
   const plans = planType === "marketing" ? convertMarketingPlansToUI(filteredMarketingPlans, currentPlanTierId, currentPlanTierName) : TRANSACTIONAL_PLANS;
@@ -326,23 +326,24 @@ export function PricingModal({ initialPlanType, onClose, onSelectPlan, brandId, 
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div className="flex justify-center">
           {loadingPlans ? (
-            <div className="col-span-3 text-center py-12">
+            <div className="text-center py-12">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 mx-auto mb-4"></div>
               <p className="text-gray-600">Loading plans...</p>
             </div>
           ) : (
-            plans.map((plan, index) => (
-              <div
-                key={plan.name}
-                className={`rounded-2xl border p-6 flex flex-col transition-all duration-300 ease-in-out ${
-                  plan.recommended ? "border-blue-400 bg-blue-50/40 shadow-md" : "border-gray-200"
-                }`}
-                style={{
-                  animation: `fadeInUp 0.3s ease-out ${index * 0.05}s both`,
-                }}
-              >
+            <div className="w-full max-w-md">
+              {plans.map((plan, index) => (
+                <div
+                  key={plan.name}
+                  className={`rounded-2xl border p-6 flex flex-col transition-all duration-300 ease-in-out ${
+                    plan.recommended ? "border-blue-400 bg-blue-50/40 shadow-md" : "border-gray-200"
+                  }`}
+                  style={{
+                    animation: `fadeInUp 0.3s ease-out ${index * 0.05}s both`,
+                  }}
+                >
                 <div className="mb-3">
                   <p className="text-sm font-semibold text-gray-500">
                     {plan.name} {plan.recommended && <span className="text-blue-600">(Recommended)</span>}
@@ -379,7 +380,8 @@ export function PricingModal({ initialPlanType, onClose, onSelectPlan, brandId, 
                   {processingPlan === plan.name ? "Processing..." : plan.cta}
                 </button>
               </div>
-            ))
+            ))}
+            </div>
           )}
         </div>
       </div>
