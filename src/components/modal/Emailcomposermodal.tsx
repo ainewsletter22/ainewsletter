@@ -1161,7 +1161,7 @@ function ImageSlotInput({
 
       <div className="grid gap-6 sm:grid-cols-2">
         <label className="block">
-          <span className={labelClass}>Preview width</span>
+          <span className={labelClass}>Resize</span>
           <input
             type="range"
             min="50"
@@ -1459,6 +1459,19 @@ function ComposeStep({
   const [showAttachmentsPanel, setShowAttachmentsPanel] = useState(false);
   const [showRecipientDropdown, setShowRecipientDropdown] = useState(false);
 
+  const activateImageAction = () => {
+    setShowAttachmentsPanel(false);
+    setShowAIWriter(false);
+  };
+
+  const deactivateImageAction = () => {
+    setShowImagePanel(false);
+    setSelectedBlankImageSrc(null);
+    setActiveBlockId((current) =>
+      templateLayout.some((block) => block.id === current && block.role === "image") ? null : current
+    );
+  };
+
   useEffect(() => {
     if (!selectedBlankImageSrc || !form.body) return;
     const container = document.createElement("div");
@@ -1500,6 +1513,7 @@ function ComposeStep({
 
     if (rawSrc && image) {
       const nextSrc = rawSrc;
+      activateImageAction();
 
       // Read this image's current width/offset off the live DOM so the
       // sliders open already reflecting its actual size, not whatever the
@@ -1543,10 +1557,9 @@ function ComposeStep({
   // second click on the same slot deselects it). Text blocks are activated
   // by focusing them directly (see handleEditorFocus below).
   const handleSelectImageBlock = (blockId: string) => {
+    activateImageAction();
     const nextBlockId = activeBlockId === blockId ? null : blockId;
     setActiveBlockId(nextBlockId);
-    // Don't close AI writer when selecting image blocks
-    // setShowAIWriter(false);
     setWriterPrompt("");
   };
 
@@ -1974,6 +1987,8 @@ function ComposeStep({
   // to whichever image slot is active, or the first empty slot, since those
   // templates can only ever replace an existing slot.
   const handleAddImageClick = () => {
+    activateImageAction();
+
     if (isBlankTemplate) {
       setSelectedBlankImageSrc(null);
       setShowImagePanel((value) => !value);
@@ -2005,7 +2020,12 @@ function ComposeStep({
   };
 
   const handleAddFileClick = () => {
-    setShowAttachmentsPanel((value) => !value);
+    const shouldOpen = !showAttachmentsPanel;
+    setShowAttachmentsPanel(shouldOpen);
+    if (shouldOpen) {
+      deactivateImageAction();
+      setShowAIWriter(false);
+    }
   };
 
   const handleAIRewriteMouseDown = (event: MouseEvent<HTMLElement>) => {
@@ -2013,7 +2033,12 @@ function ComposeStep({
   };
 
   const handleAIRewriteClick = () => {
-    setShowAIWriter((value) => !value);
+    const shouldOpen = !showAIWriter;
+    setShowAIWriter(shouldOpen);
+    if (shouldOpen) {
+      deactivateImageAction();
+      setShowAttachmentsPanel(false);
+    }
   };
 
   const handleCloseAIWriter = () => {
@@ -2402,7 +2427,7 @@ function ComposeStep({
 
           {/* Row 2: To field - full width */}
           <div className="flex items-center gap-3 max-w-full">
-            <div className="text-xs text-gray-400 shrink-0">To:</div>
+            <div className="text-xs text-gray-400 shrink-0">Recipient:</div>
             <div className="flex-1 flex items-center gap-2 min-w-0">
               {/* Selected recipient chips */}
               <div className="flex flex-wrap gap-2 flex-1 items-center">
@@ -2773,7 +2798,7 @@ function ComposeStep({
             title="Add file"
             className={`flex flex-col gap-0.5 h-16 w-16 items-center justify-center rounded-full border text-base shadow-lg transition-colors ${showAttachmentsPanel ? "border-blue-600 bg-blue-600 text-white" : "border-transparent bg-white text-gray-600 hover:bg-gray-50"}`}
           >
-            <img src={addFile} className="w-5 h-5" alt="" />
+            <img src={addFile} className={`w-5 h-5 ${showAttachmentsPanel ? "brightness-0 invert": "  "}`} alt="" />
             <p className="text-[9px] leading-none">Add File</p>
           </button>
           <button
@@ -2782,7 +2807,7 @@ function ComposeStep({
             title="Add image"
             className={`flex flex-col gap-0.5 h-16 w-16 items-center justify-center rounded-full border text-base shadow-lg transition-colors ${showImagePanel || selectedBlankImageSrc || activeImageBlock ? "border-blue-600 bg-blue-600 text-white" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"}`}
           >
-             <img src={addImage} className="w-5 h-5" alt="" />
+             <img src={addImage} className={`w-5 h-5 ${showImagePanel || selectedBlankImageSrc || activeImageBlock ? "brightness-0 invert" : ""}`} alt="" />
             <p className="text-[9px] leading-none">Add Image</p>
           </button>
           <button
@@ -2790,9 +2815,9 @@ function ComposeStep({
             onMouseDown={handleAIRewriteMouseDown}
             onClick={handleAIRewriteClick}
             title="AI Writer"
-            className={`flex flex-col gap-0.5 h-16 w-16 items-center justify-center rounded-full text-base text-white shadow-lg transition-colors ${showAIWriter ? "bg-blue-700" : "bg-blue-600 hover:bg-blue-700"}`}
+            className={`flex flex-col gap-0.5 h-16 w-16 items-center justify-center rounded-full text-base shadow-lg transition-colors ${showAIWriter ? "border-blue-600 bg-blue-600 text-white" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"}`}
           >
-             <img src={aiWriter} className="w-5 h-5" alt="" />
+             <img src={aiWriter} className={`w-5 h-5 ${!showAIWriter ? "brightness-0": "  "}`} alt="" />
             <p className="text-[9px] leading-none">Ai Writer</p>
           </button>
           <button
@@ -3054,6 +3079,7 @@ function ConfirmStep({
               <span className="text-xs text-gray-500">UTC</span>
               <input
                 type="time"
+                step="300"
                 className="bg-transparent text-sm text-gray-700 focus:outline-none w-16"
                 value={form.scheduleTime}
                 onChange={e => onChange("scheduleTime", e.target.value)}
@@ -3177,7 +3203,7 @@ export function EmailComposerModal({ onClose, prefilled, templateId, brand, draf
     testEmail: user?.email || "",
     delivery: "later",
     scheduleDate: "2023-05-16",
-    scheduleTime: "23:39",
+    scheduleTime: "23:00",
     clientCategoryIds: [],
     isFromAIFlow: prefilled?.aiResult ? true : false,
   });

@@ -69,7 +69,7 @@ export function Toggle({ checked, onChange, label, description }: ToggleProps) {
         onClick={() => onChange(!checked)}
         className={`relative w-12 h-6 rounded-full transition-colors ${checked ? "bg-blue-600" : "bg-gray-300"}`}
       >
-        <span className={`absolute top-1 w-4 h-4 bg-white rounded-full shadow transition-transform ${checked ? "translate-x-7" : "translate-x-1"}`} />
+        <span className={`absolute top-1 w-4 h-4 bg-white rounded-full shadow transition-transform ${checked ? "translate-x-1" : "-translate-x-5"}`} />
       </button>
     </div>
   );
@@ -83,7 +83,33 @@ interface DateTimeInputProps {
   label: string;
 }
 
-export function DateTimeInput({ date, time, onDateChange, onTimeChange, label }: DateTimeInputProps) {
+export function DateTimeInput({
+  date,
+  time,
+  onDateChange,
+  onTimeChange,
+  label,
+}: DateTimeInputProps) {
+
+  const getRoundedTime = () => {
+    const now = new Date();
+    const roundedMinutes = Math.ceil(now.getMinutes() / 5) * 5;
+
+    now.setMinutes(roundedMinutes, 0, 0);
+
+    return `${String(now.getHours()).padStart(2, "0")}:${String(
+      now.getMinutes()
+    ).padStart(2, "0")}`;
+  };
+  const handleTimeFocus = () => {
+    if (!time) {
+      const roundedTime = getRoundedTime();
+
+      // Set the rounded time only when the picker is opened
+      onTimeChange(roundedTime);
+    }
+  };
+
   return (
     <div className="flex items-center gap-3">
       <span className="text-sm font-medium text-gray-700 w-24">{label}</span>
@@ -97,8 +123,8 @@ export function DateTimeInput({ date, time, onDateChange, onTimeChange, label }:
         <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
-        <input type="time" value={time} onChange={e => onTimeChange(e.target.value)} className="bg-transparent text-sm text-gray-800 focus:outline-none w-20" />
+        <input type="time" value={time} step="300" onFocus={handleTimeFocus} onChange={e => onTimeChange(e.target.value)} className="bg-transparent text-sm text-gray-800 focus:outline-none w-20" />
       </div>
     </div>
   );
-} 
+}

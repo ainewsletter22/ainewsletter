@@ -73,7 +73,7 @@ function HeroBanner({ onCreateNewsletter, brandName }: { onCreateNewsletter: () 
       </h1>
       <button
         onClick={onCreateNewsletter}
-        className="mt-6 inline-flex items-center gap-2 bg-gray-900 hover:bg-gray-800 text-white font-semibold px-7 py-3 rounded-xl transition-colors shadow-lg"
+        className="mt-6 inline-flex items-center gap-2 bg-gray-900 hover:bg-gray-800 text-white font-semibold px-7 py-3 rounded-xl transition-colors shadow-lg cursor-pointer"
       >
          Create A.I Newsletter
       </button>

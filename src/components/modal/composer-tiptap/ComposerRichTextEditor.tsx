@@ -35,10 +35,11 @@ export type ComposerEditorHandle = {
   outdent: () => void;
   undo: () => void;
   redo: () => void;
-  setLink: (url: string) => void;
+  setLink: (url: string, text: string) => void;
+  getLinkDetails: () => { text: string; url: string };
   unsetLink: () => void;
   clearFormatting: () => void;
-isActive: (nameOrAttrs: string | Record<string, unknown>, attrs?: Record<string, unknown>) => boolean;
+  isActive: (nameOrAttrs: string | Record<string, unknown>, attrs?: Record<string, unknown>) => boolean;
   isLinkActive: () => boolean;
   insertImage: (url: string) => void;
   replaceImageSrc: (oldSrc: string, newSrc: string) => void;
@@ -195,11 +196,29 @@ export const ComposerRichTextEditor = forwardRef<ComposerEditorHandle, ComposerR
         },
         undo: () => editor?.chain().focus().undo().run(),
         redo: () => editor?.chain().focus().redo().run(),
-        setLink: (url) => {
-            if (!editor || !url) return;
+        setLink: (url, text) => {
+          if (!editor || !url || !text) return;
+          const { from, to } = editor.state.selection;
+          const selectedText = editor.state.doc.textBetween(from, to, " ");
+          if (from !== to && selectedText === text) {
             editor.chain().focus().extendMarkRange("link").unsetMark("textStyle").setLink({ href: url }).run();
-          },
-        unsetLink: () => editor?.chain().focus().unsetLink().run(),
+            return;
+          }
+          editor.chain().focus().insertContentAt(
+            { from, to },
+            { type: "text", text, marks: [{ type: "link", attrs: { href: url } }] }
+          ).run();
+        },
+        getLinkDetails: () => {
+          if (!editor) return { text: "", url: "" };
+          if (editor.isActive("link")) editor.chain().extendMarkRange("link").run();
+          const { from, to } = editor.state.selection;
+          return {
+            text: from === to ? "" : editor.state.doc.textBetween(from, to, " "),
+            url: typeof editor.getAttributes("link").href === "string" ? editor.getAttributes("link").href : "",
+          };
+        },
+        unsetLink: () => editor?.chain().focus().extendMarkRange("link").unsetLink().run(),
         clearFormatting: () => editor?.chain().focus().clearNodes().unsetAllMarks().run(),
         isActive: (name, attrs) => editor?.isActive(name as any, attrs as any) || false,
         isLinkActive: () => editor?.isActive("link") || false,
