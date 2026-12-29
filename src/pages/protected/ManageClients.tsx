@@ -541,7 +541,7 @@ export default function ManageClients() {
                     updateProgress(processed);
                     updateCounts(duplicates.length + backendDuplicates, invalidClients.length, successCount);
                 },
-                (email) => {
+                (_email) => {
                     backendDuplicates++;
                     updateCounts(duplicates.length + backendDuplicates, invalidClients.length, successCount);
                 },

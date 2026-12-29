@@ -3448,6 +3448,7 @@ export function EmailComposerModal({ onClose, prefilled, templateId, brand, draf
         setBrandName(nextName || "Your Brand");
         setBrandFromEmail(nextFromEmail);
         setBrandReplyEmail(nextReplyEmail);
+        const savebrandReplyEmail = brandReplyEmail
 
         // Update compose state with brand information
         // Name: only update if not manually set and current value is empty or default

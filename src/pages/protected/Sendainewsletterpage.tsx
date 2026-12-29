@@ -94,7 +94,6 @@ export default function SendAINewsletterPage() {
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [previewTemplateId, setPreviewTemplateId] = useState<number | null>(null);
   const templatePreview = previewTemplateId !== null ? TEMPLATE_PREVIEWS[previewTemplateId] : null;
-  const pendingCampaignIdRef = useRef<number | null>(null);
 
 
   useEffect(() => {
@@ -190,6 +189,11 @@ export default function SendAINewsletterPage() {
       
       // Fetch the full campaign/broadcast data by ID to get complete statistics
       const loadAndOpenReport = async () => {
+        if (!state.viewCampaignReport) {
+          console.log('[SendAINewsletterPage] No campaign ID provided');
+          return;
+        }
+
         try {
           let fullData;
           if (state.source_type === "broadcast") {
@@ -210,11 +214,11 @@ export default function SendAINewsletterPage() {
               date: fullData.sent_at ? new Date(fullData.sent_at).toLocaleString() : (fullData.createdAt ? new Date(fullData.createdAt).toLocaleString() : "N/A"),
               opened: `${fullData.opened_count}/${fullData.total_recipients}`,
               clicked: `${fullData.clicked_count}/${fullData.total_recipients}`,
-              status: state.source_type === 'broadcast' 
-                ? (fullData.BroadcastStatus?.name === "sent" ? "Complete" :
-                   fullData.BroadcastStatus?.name === "draft" ? "Draft" :
-                   fullData.BroadcastStatus?.name === "scheduled" ? "Scheduled" : "Sending")
-                : (fullData.status === 1 ? "Complete" : "Draft"),
+              status: state.source_type === 'broadcast'
+                ? ((fullData as any).BroadcastStatus?.name === "sent" ? "Complete" :
+                   (fullData as any).BroadcastStatus?.name === "draft" ? "Draft" :
+                   (fullData as any).BroadcastStatus?.name === "scheduled" ? "Scheduled" : "Sending")
+                : ((fullData as any).status === 1 ? "Complete" : "Draft") as "Complete" | "Scheduled" | "Sending" | "Draft",
               type: state.source_type as 'campaign' | 'broadcast',
               html: fullData.html,
               preview: fullData.preview,
@@ -239,7 +243,7 @@ export default function SendAINewsletterPage() {
               date: state.campaignData.date,
               opened: 'N/A',
               clicked: 'N/A',
-              status: 'Complete',
+              status: 'Complete' as "Complete" | "Scheduled" | "Sending" | "Draft",
               type: state.source_type as 'campaign' | 'broadcast',
               html: undefined,
               preview: undefined,
