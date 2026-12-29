@@ -136,13 +136,23 @@ function AddClientModal({
                         {error || externalError}
                         </p>
                     )}
-                <button
-                    onClick={handleSave}
-                    disabled={loading}
-                    className="bg-[#337DD3] hover:bg-[#0a65cd] text-white text-sm font-semibold px-5 py-2.5 rounded-lg transition-colors cursor-pointer disabled:cursor-not-allowed"
-                >
-                    {loading ? "Saving ..." : "Save Client"}
-                </button>
+                <div className="flex gap-3 justify-center">
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        disabled={loading}
+                        className="border border-gray-300 text-gray-700 text-sm font-semibold px-5 py-2.5 rounded-lg hover:bg-gray-50 disabled:opacity-50 transition-colors"
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        onClick={handleSave}
+                        disabled={loading}
+                        className="bg-[#337DD3] hover:bg-[#0a65cd] text-white text-sm font-semibold px-5 py-2.5 rounded-lg transition-colors cursor-pointer disabled:cursor-not-allowed"
+                    >
+                        {loading ? "Saving ..." : "Save Client"}
+                    </button>
+                </div>
             </div>
         </Overlay>
     );

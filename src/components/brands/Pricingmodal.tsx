@@ -152,6 +152,7 @@ export function PricingModal({ initialPlanType, onClose, onSelectPlan, brandId, 
   // Generate ticks dynamically from marketing plans' contact limits
   const ticks = planType === "marketing"
     ? Array.from(new Set([
+        500, // Always include 500 contact tier
         ...marketingPlans
           .filter(p => p.num_of_contact_limit !== -1)
           .map(p => p.num_of_contact_limit),
@@ -337,7 +338,7 @@ export function PricingModal({ initialPlanType, onClose, onSelectPlan, brandId, 
               {plans.map((plan, index) => (
                 <div
                   key={plan.name}
-                  className={`rounded-2xl border p-6 flex flex-col transition-all duration-300 ease-in-out ${
+                  className={`rounded-2xl border p-6 flex flex-col transition-all duration-300 ease-in-out text-center ${
                     plan.recommended ? "border-blue-400 bg-blue-50/40 shadow-md" : "border-gray-200"
                   }`}
                   style={{
@@ -359,7 +360,7 @@ export function PricingModal({ initialPlanType, onClose, onSelectPlan, brandId, 
 
                 <ul className="space-y-2.5 mb-6 flex-1">
                   {plan.features.map((f) => (
-                    <li key={f.label} className="flex items-center gap-2 text-sm text-gray-700">
+                    <li key={f.label} className="flex items-center justify-center gap-2 text-sm text-gray-700">
                       <CheckIcon included={f.included} />
                       {f.label}
                     </li>
@@ -371,11 +372,11 @@ export function PricingModal({ initialPlanType, onClose, onSelectPlan, brandId, 
                   onClick={() => handleSelectPlan(plan.name)}
                   className={`rounded-xl px-4 py-3 text-sm font-semibold transition-colors ${
                     plan.isCurrent
-                      ? "border border-gray-200 text-gray-400 cursor-default"
+                      ? "bg-gray-200 text-gray-900 font-bold cursor-default"
                       : plan.recommended
                       ? "bg-blue-600 text-white hover:bg-blue-500"
                       : "border border-gray-200 text-gray-700 hover:bg-gray-50"
-                  } disabled:opacity-50`}
+                  }`}
                 >
                   {processingPlan === plan.name ? "Processing..." : plan.cta}
                 </button>

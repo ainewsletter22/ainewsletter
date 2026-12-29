@@ -148,9 +148,16 @@ export const brandService = {
   /**
    * PATCH /brand/update-one/:id
    * Update brand fields (send only changed fields)
+   * 
+   * ⚠️ Logo handling: Logo updates are not supported by the backend via PATCH.
+   *    Only text fields (name, fromName, fromEmail, replyToEmail, resendApiKey) can be updated.
+   *    Logo can only be set during brand creation.
    */
   async updateBrandIdentity(id: number, values: Partial<BrandFormValues>): Promise<Brand> {
-    const payload = mapBrandUpdatePayload(values);
+    // Filter out logo from update payload - backend doesn't support logo updates via PATCH
+    const { logo, ...textFields } = values;
+    
+    const payload = mapBrandUpdatePayload(textFields);
     const response = await apiClient.patch(`/brand/update-one/${id}`, payload);
     return response.data.data;
   },

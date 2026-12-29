@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import type { ClientUpdatePayload } from "../types/domain";
 import type { Brand } from "../types/Types";
+import type { SendMethod } from "../types/Types";
 import clientBadge from "../assets/clientBadge.svg";
 import clientBadgeDark from "../assets/clientBadgeDark.svg";
 import emailBadge from "../assets/emailBadge.svg";
@@ -14,11 +15,14 @@ import editIcon from "../assets/editIcon.svg"; // Assuming this asset exists
 import EditClientModal from "./modal/EditClientModal";
 import { EmailComposerModal } from "./modal/Emailcomposermodal";
 import { AIAgentFlow } from "./modal/Aiagentflow";
+import { SendMethodModal } from "./modal/Sendmethodmodal";
 import { clientService } from "../services/clientService";
 import { brandService } from "../services/brandService";
 import { domainService } from "../services/domainService";
 import { useToast } from "./modal/ToastNotification";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useImportStore } from "../store/useImportStore";
+import { getBrandInitials } from "../utils/brandHelpers";
 
 // type ImportFlow = "idle" | "step1" | "file" | "paste" | "success";
 
@@ -62,14 +66,18 @@ function ClientDetailView({
     onUpdateClient: (id: number, payload: ClientUpdatePayload) => Promise<void>;
     isImporting?: boolean;
 }) {
+    const { isImporting: isGlobalImporting, folderId: importFolderId } = useImportStore();
+    const isFolderImporting = isGlobalImporting && importFolderId === folder.id;
+    
     const [activeTab, setActiveTab] = useState<"clients" | "emails">("clients");
     const [search, setSearch] = useState("");
     const [show, setShow] = useState(10);
     const [page, setPage] = useState(1);
     const [showExportOptions, setShowExportOptions] = useState(false);
+    const [selectedClientIds, setSelectedClientIds] = useState<number[]>([]);
     const [editingClient, setEditingClient] = useState<Client | null>(null);
     const [showComposer, setShowComposer] = useState(false);
-    const [showEmailOptions, setShowEmailOptions] = useState(false);
+    const [showSendMethodModal, setShowSendMethodModal] = useState(false);
     const [showAIFlow, setShowAIFlow] = useState(false);
     const [showBrandSelection, setShowBrandSelection] = useState(false);
     const [showTemplateSelection, setShowTemplateSelection] = useState(false);
@@ -143,13 +151,45 @@ function ClientDetailView({
     const handleBrandSelect = (brand: Brand) => {
         setSelectedBrand(brand);
         setShowBrandSelection(false);
-        setShowEmailOptions(true);
+        setShowSendMethodModal(true);
     };
 
-    const handleUseTemplate = async () => {
-        if (!selectedClient) return;
-        setShowEmailOptions(false);
-        setShowTemplateSelection(true);
+    const handleSendMethodSelect = async (method: SendMethod) => {
+        setShowSendMethodModal(false);
+        
+        if (method === "ai") {
+            setShowAIFlow(true);
+        } else if (method === "template") {
+            setShowTemplateSelection(true);
+        } else if (method === "scratch") {
+            // Open composer directly for scratch
+            let createdTempFolderId: number | null = null;
+            try {
+                const tempFolderName = `Temp-${selectedClient?.businessName.trim()}-${Date.now()}`;
+                const tempFolder = await clientService.createCategory(tempFolderName, "");
+                createdTempFolderId = tempFolder.data.data.id;
+                setTempFolderId(createdTempFolderId);
+
+                const createPayload: any = {
+                    business_name: selectedClient?.businessName,
+                    client_cat_id: createdTempFolderId,
+                    email: selectedClient?.email,
+                    phone: selectedClient?.phone,
+                    website: selectedClient?.website,
+                };
+                await clientService.addClientManual(createPayload);
+                setShowComposer(true);
+            } catch (error) {
+                console.error("Failed to prepare email:", error);
+                if (createdTempFolderId) {
+                    try {
+                        await clientService.deleteCategory(createdTempFolderId);
+                    } catch (cleanupError) {
+                        console.error("Failed to clean up:", cleanupError);
+                    }
+                }
+            }
+        }
     };
 
     const handleTemplateSelect = async (templateId: number) => {
@@ -207,12 +247,6 @@ function ClientDetailView({
                 }
             }
         }
-    };
-
-    const handleUseAIFlow = async () => {
-        if (!selectedClient || !selectedBrand) return;
-        setShowEmailOptions(false);
-        setShowAIFlow(true);
     };
 
     const handleAIDone = async (prefilled: any) => {
@@ -291,7 +325,16 @@ function ClientDetailView({
 
     const handleExport = async (format: "xlsx" | "csv" | "xml" | "json") => {
         try {
-            const exportData = clients.map((c) => ({
+            const clientsToExport = selectedClientIds.length > 0 
+                ? clients.filter(c => selectedClientIds.includes(c.id))
+                : clients;
+            
+            if (clientsToExport.length === 0) {
+                showToast("No clients selected for export", "error");
+                return;
+            }
+            
+            const exportData = clientsToExport.map((c) => ({
                 "Client Name": c.businessName,
                 Email: c.email,
                 Phone: c.phone,
@@ -380,6 +423,20 @@ function ClientDetailView({
     );
     const totalPages = Math.ceil(filtered.length / show);
     const paginated = filtered.slice((page - 1) * show, page * show);
+
+    const toggleSelectClient = (id: number) => {
+        setSelectedClientIds(prev => 
+            prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
+        );
+    };
+
+    const toggleSelectAll = () => {
+        if (selectedClientIds.length === filtered.length) {
+            setSelectedClientIds([]);
+        } else {
+            setSelectedClientIds(filtered.map(c => c.id));
+        }
+    };
 
     return (
         <div className="min-h-screen bg-gray-50 p-3 sm:p-6">
@@ -474,7 +531,8 @@ function ClientDetailView({
                                     onClick={() =>
                                         setShowExportOptions(!showExportOptions)
                                     }
-                                    className="flex items-center gap-1.5 border border-gray-200 text-gray-600 text-xs font-semibold px-3 py-4 rounded-lg hover:bg-gray-50 transition-colors uppercase cursor-pointer"
+                                    disabled={selectedClientIds.length === 0}
+                                    className="flex items-center gap-1.5 border border-gray-200 text-gray-600 text-xs font-semibold px-3 py-4 rounded-lg hover:bg-gray-50 transition-colors uppercase cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
                                     <img
                                         src={exportContact}
@@ -508,7 +566,7 @@ function ClientDetailView({
                             </div>
                             <button
                                 onClick={onImport}
-                                disabled={isImporting}
+                                disabled={isImporting || isFolderImporting}
                                 className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 cursor-pointer text-white text-xs font-semibold px-3 py-4 rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                                 >
                                 {/* <img
@@ -579,6 +637,18 @@ function ClientDetailView({
                             <table className="w-full">
                                 <thead>
                                     <tr className="bg-gray-50 border-b border-gray-100">
+                                        <th className="px-3 py-5 w-10">
+                                            <div
+                                                onClick={toggleSelectAll}
+                                                className={`w-5 h-5 rounded border-2 cursor-pointer flex items-center justify-center transition-colors ${selectedClientIds.length === filtered.length && filtered.length > 0 ? "bg-blue-600 border-blue-600" : "border-gray-300 hover:border-blue-400"}`}
+                                            >
+                                                {selectedClientIds.length === filtered.length && filtered.length > 0 && (
+                                                    <svg className="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20">
+                                                        <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                                                    </svg>
+                                                )}
+                                            </div>
+                                        </th>
                                         <th className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide px-3 py-5 whitespace-nowrap min-w-45">
                                             Client Name
                                         </th>
@@ -615,6 +685,18 @@ function ClientDetailView({
                                             key={c.id}
                                             className={`border-b border-gray-50 hover:bg-blue-50/20 transition-colors ${i % 2 === 0 ? "bg-white" : "bg-gray-50/40"}`}
                                         >
+                                            <td className="px-3 py-5">
+                                                <div
+                                                    onClick={() => toggleSelectClient(c.id)}
+                                                    className={`w-5 h-5 rounded border-2 cursor-pointer flex items-center justify-center transition-colors ${selectedClientIds.includes(c.id) ? "bg-blue-600 border-blue-600" : "border-gray-300 hover:border-blue-400"}`}
+                                                >
+                                                    {selectedClientIds.includes(c.id) && (
+                                                        <svg className="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20">
+                                                            <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                                                        </svg>
+                                                    )}
+                                                </div>
+                                            </td>
                                             <td className="px-3 py-5 text-sm text-gray-800 font-medium">
                                                 <div
                                                     className="max-w-45 truncate"
@@ -703,7 +785,8 @@ function ClientDetailView({
                                                     onClick={() =>
                                                         setEditingClient(c)
                                                     }
-                                                    className="p-1.5 rounded-lg hover:bg-blue-50 text-gray-400 hover:text-blue-500 transition-colors  cursor-pointer"
+                                                    disabled={isFolderImporting}
+                                                    className="p-1.5 rounded-lg hover:bg-blue-50 text-gray-400 hover:text-blue-500 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                                                     title="Edit"
                                                 >
                                                     <img
@@ -716,6 +799,7 @@ function ClientDetailView({
                                                     onClick={() =>
                                                         onDeleteClient(c.id)
                                                     }
+                                                    disabled={isFolderImporting}
                                                     className="p-1.5 rounded-lg hover:bg-red-100 text-gray-400 hover:text-red-500 transition-colors cursor-pointer"
                                                     title="Delete"
                                                 >
@@ -887,7 +971,10 @@ function ClientDetailView({
 
             {showAIFlow && selectedBrand && (
                 <AIAgentFlow
-                    onClose={() => setShowAIFlow(false)}
+                    onClose={() => {
+                        setShowAIFlow(false);
+                        setShowSendMethodModal(true);
+                    }}
                     onDone={handleAIDone}
                     brandId={selectedBrand.id}
                     domainId={selectedBrand.domains && selectedBrand.domains.length > 0 ? selectedBrand.domains[0].id : undefined}
@@ -895,7 +982,7 @@ function ClientDetailView({
             )}
 
             {showBrandSelection && (
-                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
                     <div className="bg-white rounded-2xl p-6 max-w-md w-full mx-4">
                         <h2 className="text-xl font-bold text-gray-900 mb-4">
                             Select Brand
@@ -906,6 +993,8 @@ function ClientDetailView({
                         <div className="flex flex-col gap-3 max-h-60 overflow-y-auto">
                             {allBrands.map((b) => {
                                 const hasDomains = b.domains && b.domains.length > 0;
+                                const brandName = b.name || (b as any).brand_name || `Brand ${b.id}`;
+                                const brandLogo = b.logo || (b as any).logo_url || (b as any).brand_logo;
                                 return (
                                     <button
                                         key={b.id}
@@ -918,8 +1007,21 @@ function ClientDetailView({
                                         disabled={!hasDomains}
                                         title={!hasDomains ? "No verified domains" : ""}
                                     >
-                                        <div className="flex justify-between items-center">
-                                            <span>{b.name || (b as any).brand_name || `Brand ${b.id}`}</span>
+                                        <div className="flex items-center gap-3">
+                                            <span className="w-8 h-8 rounded bg-blue-100 flex items-center justify-center overflow-hidden shrink-0">
+                                                {brandLogo ? (
+                                                    <img
+                                                        src={brandLogo}
+                                                        className="w-full h-full object-cover"
+                                                        alt=""
+                                                    />
+                                                ) : (
+                                                    <span className="text-sm font-semibold text-blue-600">
+                                                        {getBrandInitials(brandName)}
+                                                    </span>
+                                                )}
+                                            </span>
+                                            <span className="flex-1">{brandName}</span>
                                             <span className={`text-xs font-normal ${
                                                 hasDomains ? "text-green-600" : "text-red-400"
                                             }`}>
@@ -940,64 +1042,111 @@ function ClientDetailView({
                 </div>
             )}
 
-            {showEmailOptions && (
-                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-                    <div className="bg-white rounded-2xl p-6 max-w-md w-full mx-4">
-                        <h2 className="text-xl font-bold text-gray-900 mb-4">
-                            Send Email to {selectedClient?.businessName}
-                        </h2>
-                        <p className="text-gray-600 mb-6">
-                            How would you like to create this email?
-                        </p>
-                        <div className="flex flex-col gap-3">
-                            <button
-                                onClick={handleUseTemplate}
-                                className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-colors"
-                            >
-                                Use Template
-                            </button>
-                            <button
-                                onClick={handleUseAIFlow}
-                                className="w-full py-3 px-4 bg-gray-100 hover:bg-gray-200 text-gray-800 font-semibold rounded-xl transition-colors"
-                            >
-                                Use AI Flow
-                            </button>
-                            <button
-                                onClick={() => setShowEmailOptions(false)}
-                                className="w-full py-3 px-4 border border-gray-300 text-gray-600 font-semibold rounded-xl hover:bg-gray-50 transition-colors"
-                            >
-                                Cancel
-                            </button>
-                        </div>
-                    </div>
-                </div>
+            {showSendMethodModal && selectedClient && (
+                <SendMethodModal
+                    onClose={() => setShowSendMethodModal(false)}
+                    onContinue={handleSendMethodSelect}
+                    onBack={() => {
+                        setShowSendMethodModal(false);
+                        setShowBrandSelection(true);
+                    }}
+                    clientName={selectedClient.businessName}
+                />
             )}
 
             {showTemplateSelection && (
-                <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-                    <div className="bg-white rounded-2xl p-6 max-w-md w-full mx-4">
+                <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50">
+                    <div className="bg-white rounded-2xl p-6 max-w-3xl w-full mx-4">
                         <h2 className="text-xl font-bold text-gray-900 mb-4">
                             Select Template
                         </h2>
                         <p className="text-gray-600 mb-6">
                             Which template would you like to use?
                         </p>
-                        <div className="flex flex-col gap-3 max-h-60 overflow-y-auto">
+                        <div className="grid grid-cols-3 gap-4 max-h-96 overflow-y-auto">
                             {[1, 2, 3, 4, 5].map((id) => (
                                 <button
                                     key={id}
                                     onClick={() => handleTemplateSelect(id)}
-                                    className="w-full py-3 px-4 bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold rounded-xl transition-colors border border-blue-200"
+                                    className="flex flex-col items-center gap-2 p-4 bg-gray-50 hover:bg-blue-50 rounded-xl transition-colors border-2 border-transparent hover:border-blue-200"
                                 >
-                                    Template {id}
+                                    <div className="w-24 h-28">
+                                        <svg viewBox="0 0 120 140" className="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                                            {id === 1 && (
+                                                <>
+                                                    <rect x="10" y="10" width="100" height="30" rx="4" fill="#dbeafe" />
+                                                    <rect x="16" y="52" width="80" height="7" rx="3.5" fill="#dbeafe" />
+                                                    <rect x="16" y="68" width="70" height="3" rx="1.5" fill="#e2e8f0" />
+                                                    <rect x="16" y="78" width="90" height="3" rx="1.5" fill="#e2e8f0" />
+                                                    <rect x="16" y="88" width="82" height="3" rx="1.5" fill="#e2e8f0" />
+                                                    <rect x="16" y="98" width="74" height="3" rx="1.5" fill="#e2e8f0" />
+                                                    <rect x="16" y="108" width="56" height="3" rx="1.5" fill="#e2e8f0" />
+                                                    <rect x="10" y="118" width="100" height="14" rx="4" fill="#dbeafe" />
+                                                </>
+                                            )}
+                                            {id === 2 && (
+                                                <>
+                                                    <rect x="14" y="14" width="92" height="10" rx="5" fill="#dbeafe" />
+                                                    <rect x="22" y="32" width="76" height="3" rx="1.5" fill="#e2e8f0" />
+                                                    <rect x="34" y="42" width="52" height="3" rx="1.5" fill="#e2e8f0" />
+                                                    <rect x="46" y="52" width="28" height="42" rx="4" fill="#dbeafe" />
+                                                    <rect x="24" y="102" width="72" height="3" rx="1.5" fill="#e2e8f0" />
+                                                    <rect x="20" y="112" width="80" height="3" rx="1.5" fill="#e2e8f0" />
+                                                    <rect x="36" y="122" width="48" height="3" rx="1.5" fill="#e2e8f0" />
+                                                </>
+                                            )}
+                                            {id === 3 && (
+                                                <>
+                                                    <rect x="12" y="14" width="96" height="10" rx="5" fill="#dbeafe" />
+                                                    <rect x="12" y="34" width="88" height="3" rx="1.5" fill="#e2e8f0" />
+                                                    <rect x="12" y="44" width="72" height="3" rx="1.5" fill="#e2e8f0" />
+                                                    <rect x="12" y="54" width="80" height="3" rx="1.5" fill="#e2e8f0" />
+                                                    <rect x="12" y="64" width="64" height="3" rx="1.5" fill="#e2e8f0" />
+                                                    <rect x="12" y="74" width="76" height="3" rx="1.5" fill="#e2e8f0" />
+                                                    <rect x="10" y="90" width="38" height="36" rx="4" fill="#dbeafe" />
+                                                    <rect x="52" y="90" width="58" height="36" rx="4" fill="#dbeafe" />
+                                                </>
+                                            )}
+                                            {id === 4 && (
+                                                <>
+                                                    <rect x="14" y="14" width="82" height="10" rx="5" fill="#dbeafe" />
+                                                    <rect x="14" y="34" width="92" height="3" rx="1.5" fill="#e2e8f0" />
+                                                    <rect x="14" y="42" width="78" height="3" rx="1.5" fill="#e2e8f0" />
+                                                    <rect x="14" y="50" width="88" height="3" rx="1.5" fill="#e2e8f0" />
+                                                    <rect x="14" y="58" width="92" height="3" rx="1.5" fill="#e2e8f0" />
+                                                    <rect x="14" y="66" width="72" height="3" rx="1.5" fill="#e2e8f0" />
+                                                    <rect x="14" y="74" width="84" height="3" rx="1.5" fill="#e2e8f0" />
+                                                    <rect x="14" y="82" width="64" height="3" rx="1.5" fill="#e2e8f0" />
+                                                    <rect x="12" y="94" width="30" height="32" rx="4" fill="#dbeafe" />
+                                                    <rect x="45" y="94" width="30" height="32" rx="4" fill="#dbeafe" />
+                                                    <rect x="78" y="94" width="30" height="32" rx="4" fill="#dbeafe" />
+                                                </>
+                                            )}
+                                            {id === 5 && (
+                                                <>
+                                                    <rect x="14" y="14" width="92" height="10" rx="5" fill="#dbeafe" />
+                                                    <rect x="20" y="34" width="80" height="3" rx="1.5" fill="#e2e8f0" />
+                                                    <rect x="14" y="44" width="92" height="44" rx="6" fill="#dbeafe" />
+                                                    <rect x="20" y="98" width="80" height="3" rx="1.5" fill="#e2e8f0" />
+                                                    <rect x="24" y="108" width="72" height="3" rx="1.5" fill="#e2e8f0" />
+                                                    <rect x="16" y="118" width="88" height="3" rx="1.5" fill="#e2e8f0" />
+                                                    <rect x="32" y="128" width="56" height="3" rx="1.5" fill="#e2e8f0" />
+                                                </>
+                                            )}
+                                        </svg>
+                                    </div>
+                                    <span className="text-sm font-semibold text-gray-700">Template {id}</span>
                                 </button>
                             ))}
                         </div>
                         <button
-                            onClick={() => setShowTemplateSelection(false)}
+                            onClick={() => {
+                                setShowTemplateSelection(false);
+                                setShowSendMethodModal(true);
+                            }}
                             className="w-full mt-4 py-3 px-4 border border-gray-300 text-gray-600 font-semibold rounded-xl hover:bg-gray-50 transition-colors"
                         >
-                            Cancel
+                            ← Back
                         </button>
                     </div>
                 </div>

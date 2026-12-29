@@ -280,15 +280,19 @@ export const clientService = {
     async addClientsBatchManual(
         clients: ManualClientPayload[],
         categoryId: number | string,
+        onProgress?: (processed: number) => void,
+        onDuplicate?: (email: string) => void,
+        onSuccess?: () => void,
     ) {
         const BATCH_SIZE = 10;
-        const results = [];
+        const results: any[] = [];
 
         for (let i = 0; i < clients.length; i += BATCH_SIZE) {
             const batch = clients.slice(i, i + BATCH_SIZE);
 
             // Create all clients in this batch with all required fields including category
-            const createdClients = await Promise.all(
+            // Use Promise.allSettled to handle partial failures
+            const settledResults = await Promise.allSettled(
                 batch.map((client) =>
                     this.addClientManual({
                         business_name: client.business_name,
@@ -300,7 +304,30 @@ export const clientService = {
                 ),
             );
 
-            results.push(...createdClients);
+            // Process results: add successful ones, track duplicates
+            settledResults.forEach((result, index) => {
+                if (result.status === 'fulfilled') {
+                    results.push(result.value);
+                    if (onSuccess) onSuccess();
+                } else {
+                    const error: any = result.reason;
+                    const errorMessage = error?.response?.data?.message || error?.response?.data?.error || error?.message || '';
+                    if (errorMessage.includes('already exists') || errorMessage.includes('duplicate')) {
+                        if (onDuplicate && batch[index].email) {
+                            onDuplicate(batch[index].email);
+                        }
+                    } else {
+                        // Re-throw other errors
+                        console.error('Error adding client:', error);
+                        throw error;
+                    }
+                }
+            });
+
+            // Report progress after each batch
+            if (onProgress) {
+                onProgress(Math.min(i + BATCH_SIZE, clients.length));
+            }
         }
 
         return results;

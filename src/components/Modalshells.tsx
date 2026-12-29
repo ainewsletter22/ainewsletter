@@ -25,7 +25,7 @@ export function Overlay({ children, onClose, blur = true }: OverlayProps) {
 export function SkyOverlay({ children }: { children: ReactNode }) {
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center px-4"
+      className="fixed inset-0 z-50 flex items-center justify-center px-4 overflow-y-auto"
       style={{
         background: "linear-gradient(180deg, #c9dff7 0%, #ddeeff 40%, #eef6ff 100%)",
       }}
@@ -47,7 +47,9 @@ export function SkyOverlay({ children }: { children: ReactNode }) {
         <div className="w-14 h-14 rounded-full bg-gradient-to-br from-pink-200 to-rose-300 overflow-hidden border-2 border-white shadow-lg flex items-center justify-center text-xl">👩‍🦰</div>
         <span className="text-xs font-medium bg-gray-100 text-gray-700 px-2 py-0.5 rounded-full">Quote/Stat Finder</span>
       </div>
-      {children}
+      <div className="py-8">
+        {children}
+      </div>
     </div>
   );
 }

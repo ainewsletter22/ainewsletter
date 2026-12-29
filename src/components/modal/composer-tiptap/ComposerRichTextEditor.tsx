@@ -114,7 +114,7 @@ export const ComposerRichTextEditor = forwardRef<ComposerEditorHandle, ComposerR
       },
       editorProps: {
         attributes: {
-          class: `${className || ""} [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:my-1 ${HEADING_CLASS}`.trim(),
+          class: `${className || ""} [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_li]:my-1 ${HEADING_CLASS} [&_p]:text-black [&_h1]:text-black [&_h2]:text-black [&_h3]:text-black [&_h4]:text-black [&_h5]:text-black [&_h6]:text-black [&_span]:text-black [&_strong]:text-black [&_em]:text-black [&_u]:text-black [&_a]:text-blue-600`.trim(),
         },
       },
     });

@@ -299,6 +299,8 @@ export function AddDomainSection({
     const [copied, setCopied] = useState<string | null>(null);
     const [viewRecordsDomain, setViewRecordsDomain] =
         useState<BrandDomain | null>(null);
+    const [verifyingDomainId, setVerifyingDomainId] = useState<number | null>(null);
+    const [verifyResult, setVerifyResult] = useState<{ success: boolean; domainId: number } | null>(null);
 
     useEffect(() => {
         if (!region && regions.length > 0) {
@@ -736,37 +738,142 @@ export function AddDomainSection({
 
     return (
         <div>
-            <div className="flex flex-col md:flex-row items-center gap-3 justify-between mb-4">
-                <p className="text-sm font-semibold text-gray-800">Domains</p>
-                <div className="flex items-center gap-2 flex-wrap">
-                    <input
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        placeholder="Search..."
-                        className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            {/* Show DNS Records Panel if a domain is selected, otherwise show domain list */}
+            {viewRecordsDomain ? (
+                <div className="bg-white border border-gray-200 rounded-xl p-6">
+                    <div className="flex items-center justify-between mb-4">
+                        <div>
+                            <h3 className="text-lg font-bold text-gray-900">
+                                DNS Records for {viewRecordsDomain.name}
+                            </h3>
+                            <p className="text-sm text-gray-500">
+                                Add these records to your domain provider
+                            </p>
+                        </div>
+                        <button
+                            onClick={() => setViewRecordsDomain(null)}
+                            className="text-gray-400 hover:text-gray-600 text-2xl leading-none"
+                        >
+                            ×
+                        </button>
+                    </div>
+
+                    <p className="text-xs font-semibold text-gray-500 mb-2">
+                        Domain Verification
+                    </p>
+
+                    <p className="text-base font-bold mt-6 mb-2">DKIM</p>
+                    <DnsTable
+                        title="DKIM"
+                        records={[viewRecordsDomain.dkim]}
+                        onCopy={handleCopy}
+                        copied={copied}
                     />
-                    <select
-                        value={statusFilter}
-                        onChange={(e) => setStatusFilter(e.target.value)}
-                        className="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white"
-                    >
-                        {["All Statuses", "not_started", "pending", "verified", "partially_verified", "partially_failed", "failed", "temporary_failure"].map(
-                            (s) => (
-                                <option key={s}>{s}</option>
-                            ),
-                        )}
-                    </select>
-                    <button
-                        onClick={() => {
-                            setName("");
-                            setStep("form");
-                        }}
-                        className="flex items-center gap-2 border border-blue-500 text-blue-600 text-sm font-semibold px-3 py-2 rounded-lg cursor-pointer hover:bg-blue-50"
-                    >
-                        + Add New Domain
-                    </button>
+
+                    <p className="text-base font-bold mt-6 mb-2">SPF</p>
+                    <DnsTable
+                        records={viewRecordsDomain.spf}
+                        onCopy={handleCopy}
+                        copied={copied}
+                    />
+
+                    <p className="text-base font-bold mt-6 mb-2">
+                        <span className="underline mr-1">DMARC</span>{" "}
+                        <span className="text-gray-400 font-normal text-xs">
+                            Optional
+                        </span>
+                    </p>
+                    <DnsTable
+                        records={[viewRecordsDomain.dmarc]}
+                        onCopy={handleCopy}
+                        copied={copied}
+                    />
+
+                    <p className="text-base font-bold mt-6 mb-2">CNAME</p>
+                    <DnsTable
+                        records={viewRecordsDomain.cnames}
+                        onCopy={handleCopy}
+                        copied={copied}
+                    />
+
+                    <div className="mt-4">
+                        <label className="flex items-center gap-2 text-sm text-gray-600">
+                            <input
+                                type="checkbox"
+                                checked={viewRecordsDomain.enableReceiving}
+                                readOnly
+                                className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                            />
+                            Enable Receiving
+                        </label>
+                    </div>
+
+                    <div className="mt-6">
+                        <button
+                            onClick={async () => {
+                                if (!viewRecordsDomain) return;
+                                setVerifyingDomainId(viewRecordsDomain.id);
+                                setVerifyResult(null);
+                                try {
+                                    await onVerifyDomain(viewRecordsDomain.id);
+                                    setVerifyResult({ success: true, domainId: viewRecordsDomain.id });
+                                } catch (error) {
+                                    setVerifyResult({ success: false, domainId: viewRecordsDomain.id });
+                                } finally {
+                                    setVerifyingDomainId(null);
+                                }
+                            }}
+                            disabled={saving || verifyingDomainId === viewRecordsDomain?.id}
+                            className="flex items-center gap-2 border border-green-500 text-green-600 text-sm font-semibold px-4 py-2.5 rounded-full hover:bg-green-50 hover:border-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            {verifyingDomainId === viewRecordsDomain?.id ? (
+                                <>
+                                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-green-600"></div>
+                                    Verifying...
+                                </>
+                            ) : verifyResult?.domainId === viewRecordsDomain?.id ? (
+                                <>
+                                    {verifyResult.success ? "✓ Verified" : "✗ Verification Failed"}
+                                </>
+                            ) : (
+                                "✓ I've added the records"
+                            )}
+                        </button>
+                    </div>
                 </div>
-            </div>
+            ) : (
+                <>
+                    <div className="flex flex-col md:flex-row items-center gap-3 justify-between mb-4">
+                        <p className="text-sm font-semibold text-gray-800">Domains</p>
+                        <div className="flex items-center gap-2 flex-wrap">
+                            <input
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                placeholder="Search..."
+                                className="border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            />
+                            <select
+                                value={statusFilter}
+                                onChange={(e) => setStatusFilter(e.target.value)}
+                                className="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white"
+                            >
+                                {["All Statuses", "not_started", "pending", "verified", "partially_verified", "partially_failed", "failed", "temporary_failure"].map(
+                                    (s) => (
+                                        <option key={s}>{s}</option>
+                                    ),
+                                )}
+                            </select>
+                            <button
+                                onClick={() => {
+                                    setName("");
+                                    setStep("form");
+                                }}
+                                className="flex items-center gap-2 border border-blue-500 text-blue-600 text-sm font-semibold px-3 py-2 rounded-lg cursor-pointer hover:bg-blue-50"
+                            >
+                                + Add New Domain
+                            </button>
+                        </div>
+                    </div>
 
             <div className="border border-gray-100 rounded-xl overflow-hidden overflow-x-auto">
                 <table className="w-full min-w-162.5">
@@ -776,7 +883,7 @@ export function AddDomainSection({
                                 <input type="checkbox" />
                             </th>
                             {[
-                                "Brand Name",
+                                "Type",
                                 "Status",
                                 "Region",
                                 "Priority",
@@ -885,90 +992,7 @@ export function AddDomainSection({
                 </div>
             )}
 
-            {/* DNS Records Modal */}
-            {viewRecordsDomain && (
-                <div className="mt-6 bg-white border border-gray-200 rounded-xl p-6">
-                    <div className="flex items-center justify-between mb-4">
-                        <div>
-                            <h3 className="text-lg font-bold text-gray-900">
-                                DNS Records for {viewRecordsDomain.name}
-                            </h3>
-                            <p className="text-sm text-gray-500">
-                                Add these records to your domain provider
-                            </p>
-                        </div>
-                        <button
-                            onClick={() => setViewRecordsDomain(null)}
-                            className="text-gray-400 hover:text-gray-600 text-2xl leading-none"
-                        >
-                            ×
-                        </button>
-                    </div>
-
-                    <p className="text-xs font-semibold text-gray-500 mb-2">
-                        Domain Verification
-                    </p>
-
-                    <p className="text-base font-bold mt-6 mb-2">DKIM</p>
-                    <DnsTable
-                        title="DKIM"
-                        records={[viewRecordsDomain.dkim]}
-                        onCopy={handleCopy}
-                        copied={copied}
-                    />
-
-                    <p className="text-base font-bold mt-6 mb-2">SPF</p>
-                    <DnsTable
-                        records={viewRecordsDomain.spf}
-                        onCopy={handleCopy}
-                        copied={copied}
-                    />
-
-                    <p className="text-base font-bold mt-6 mb-2">
-                        <span className="underline mr-1">DMARC</span>{" "}
-                        <span className="text-gray-400 font-normal text-xs">
-                            Optional
-                        </span>
-                    </p>
-                    <DnsTable
-                        records={[viewRecordsDomain.dmarc]}
-                        onCopy={handleCopy}
-                        copied={copied}
-                    />
-
-                    <p className="text-base font-bold mt-6 mb-2">CNAME</p>
-                    <DnsTable
-                        records={viewRecordsDomain.cnames}
-                        onCopy={handleCopy}
-                        copied={copied}
-                    />
-
-                    <div className="mt-4">
-                        <label className="flex items-center gap-2 text-sm text-gray-600">
-                            <input
-                                type="checkbox"
-                                checked={viewRecordsDomain.enableReceiving}
-                                readOnly
-                                className="h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                            />
-                            Enable Receiving
-                        </label>
-                    </div>
-
-                    <div className="mt-6">
-                        <button
-                            onClick={async () => {
-                                if (!viewRecordsDomain) return;
-                                await onVerifyDomain(viewRecordsDomain.id);
-                                setViewRecordsDomain(null);
-                            }}
-                            disabled={saving}
-                            className="flex items-center gap-2 border border-green-500 text-green-600 text-sm font-semibold px-4 py-2.5 rounded-full hover:bg-green-50 hover:border-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                            {saving ? "Processing..." : "✓ I've added the records"}
-                        </button>
-                    </div>
-                </div>
+                </>
             )}
         </div>
     );
@@ -1388,27 +1412,30 @@ export function FooterSettingsSection({
     const getInitialValues = (initial: FooterSettings): FooterSettings => ({
         unsubscribeText:
             initial.unsubscribeText !== undefined &&
-            initial.unsubscribeText !== null
+            initial.unsubscribeText !== null && initial.unsubscribeText !== ""
                 ? initial.unsubscribeText
                 : "You are receiving this email because you opted in via our site.\n\nWant to change how you receive these emails?\nYou can unsubscribe from this list.",
         companyName:
             initial.companyName !== undefined && initial.companyName !== null
                 ? initial.companyName
-                : "Company Name",
+                : "",
         address:
             initial.address !== undefined && initial.address !== null
                 ? initial.address
-                : "99 Street Address",
+                : "",
         cityStateZip:
             initial.cityStateZip !== undefined && initial.cityStateZip !== null
                 ? initial.cityStateZip
-                : "City, STATE 000-000",
+                : "",
         removeBadge: initial.removeBadge ?? false,
     });
 
     const [values, setValues] = useState<FooterSettings>(() =>
         getInitialValues(footer),
     );
+
+    // Track which fields the user has explicitly edited
+    const editedFieldsRef = useRef<Set<keyof FooterSettings>>(new Set());
 
     // Track previous footer to detect actual server changes vs re-renders
     const prevFooterRef = useRef<FooterSettings | null>(null);
@@ -1427,9 +1454,16 @@ export function FooterSettingsSection({
 
         if (footerChanged) {
             const newValues = getInitialValues(footer);
-            console.log("[BrandAccordionSections] Footer changed from server, updating values:", newValues);
+            // Preserve user-edited fields that were set to empty
+            const preservedValues: Partial<FooterSettings> = {};
+            editedFieldsRef.current.forEach((field) => {
+                if (values[field] === "" && (footer[field] === undefined || footer[field] === null)) {
+                    (preservedValues as any)[field] = "";
+                }
+            });
+            console.log("[BrandAccordionSections] Footer changed from server, updating values:", { ...newValues, ...preservedValues });
             console.log("[BrandAccordionSections] Backend removeBadge:", footer.removeBadge);
-            setValues(newValues);
+            setValues({ ...newValues, ...preservedValues });
             prevFooterRef.current = footer;
         }
     }, [footer]);
@@ -1445,12 +1479,13 @@ export function FooterSettingsSection({
                     <div className="rounded-2xl bg-gray-100 p-4">
                         <textarea
                             value={values.unsubscribeText ?? ""}
-                            onChange={(e) =>
+                            onChange={(e) => {
+                                editedFieldsRef.current.add("unsubscribeText");
                                 setValues((v) => ({
                                     ...v,
                                     unsubscribeText: e.target.value,
-                                }))
-                            }
+                                }));
+                            }}
                             placeholder="You are receiving this email because you opted in via our site.&#10;&#10;Want to change how you receive these emails?&#10;You can unsubscribe from this list."
                             rows={5}
                             className="w-full bg-transparent text-sm text-gray-500 leading-6 focus:outline-none resize-none placeholder:text-gray-400"
@@ -1466,34 +1501,37 @@ export function FooterSettingsSection({
                     <div className="rounded-2xl bg-gray-100 p-4">
                         <input
                             value={values.companyName ?? ""}
-                            onChange={(e) =>
+                            onChange={(e) => {
+                                editedFieldsRef.current.add("companyName");
                                 setValues((v) => ({
                                     ...v,
                                     companyName: e.target.value,
-                                }))
-                            }
+                                }));
+                            }}
                             placeholder="Company Name"
                             className="w-full bg-transparent text-sm text-gray-800 leading-6 focus:outline-none block placeholder:text-gray-400"
                         />
                         <input
                             value={values.address ?? ""}
-                            onChange={(e) =>
+                            onChange={(e) => {
+                                editedFieldsRef.current.add("address");
                                 setValues((v) => ({
                                     ...v,
                                     address: e.target.value,
-                                }))
-                            }
+                                }));
+                            }}
                             placeholder="99 Street Address"
                             className="w-full bg-transparent text-sm text-gray-800 leading-6 focus:outline-none block placeholder:text-gray-400"
                         />
                         <input
                             value={values.cityStateZip ?? ""}
-                            onChange={(e) =>
+                            onChange={(e) => {
+                                editedFieldsRef.current.add("cityStateZip");
                                 setValues((v) => ({
                                     ...v,
                                     cityStateZip: e.target.value,
-                                }))
-                            }
+                                }));
+                            }}
                             placeholder="City, STATE 000-000"
                             className="w-full bg-transparent text-sm text-gray-800 leading-6 focus:outline-none block placeholder:text-gray-400"
                         />
@@ -1506,18 +1544,19 @@ export function FooterSettingsSection({
 
                     <div className="border-t border-blue-100 my-3" />
 
-                    <div className="text-justify text-[12px] text-gray-700 leading-6 whitespace-pre-line">
-                        {values.unsubscribeText ||
-                            "You are receiving this email because you opted in via our site.\nWant to change how you receive these emails? \nYou can unsubscribe from this list."}
-                    </div>
+                    {values.unsubscribeText && (
+                        <div className="text-center text-[12px] text-gray-700 leading-6 whitespace-pre-line">
+                            {values.unsubscribeText}
+                        </div>
+                    )}
 
-                    <div className="text-center text-[12px] text-gray-700 leading-6 mt-3">
-                        {values.companyName || "Company Name"}
-                        <br />
-                        {values.address || "99 Street Address"}
-                        <br />
-                        {values.cityStateZip || "City, STATE 000-000"}
-                    </div>
+                    {(values.companyName || values.address || values.cityStateZip) && (
+                        <div className="text-center text-[12px] text-gray-700 leading-6 mt-3">
+                            {values.companyName && <>{values.companyName}<br /></>}
+                            {values.address && <>{values.address}<br /></>}
+                            {values.cityStateZip && <>{values.cityStateZip}</>}
+                        </div>
+                    )}
 
                     {!values.removeBadge && (
                         <div className="mt-4 flex justify-center">
@@ -1603,11 +1642,13 @@ export function SendModeSection({
 interface ResendSyncSectionProps {
     brandId: number;
     disabled?: boolean;
+    brand?: any; // Brand object to access ai_goal field
 }
 
 export function ResendSyncSection({
     brandId,
     disabled = false,
+    brand,
 }: ResendSyncSectionProps) {
-    return <ResendSyncManagement brandId={brandId} disabled={disabled} />;
+    return <ResendSyncManagement brandId={brandId} disabled={disabled} brand={brand} />;
 }

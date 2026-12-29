@@ -9,10 +9,38 @@ interface Subscription {
   priceValue: number;
 }
 
+interface PaymentMethod {
+  id: string;
+  type: "card" | "bank";
+  last4: string;
+  expiry?: string;
+  brand?: string;
+}
+
+interface Invoice {
+  id: string;
+  date: string;
+  amount: number;
+  status: "paid" | "pending" | "failed";
+  downloadUrl?: string;
+}
+
 // TODO: replace with real subscription data from the billing service once it exists.
 const MOCK_SUBSCRIPTIONS: Subscription[] = [
   // { key: "transactional", name: "Transactional", renews: "Sep 11", quantityLabel: "500,000 Contacts", priceLabel: "$350 / mo", priceValue: 350 },
-  { key: "marketing", name: "Marketing", quantityLabel: "1,000 Emails", priceLabel: "$0 / mo", priceValue: 0 },
+  { key: "marketing", name: "Marketing", quantityLabel: "1,000 Contacts", priceLabel: "$29 / mo", priceValue: 29 },
+];
+
+// TODO: replace with real payment method data from billing service
+const MOCK_PAYMENT_METHODS: PaymentMethod[] = [
+  { id: "pm_1", type: "card", last4: "4242", expiry: "12/25", brand: "Visa" },
+];
+
+// TODO: replace with real invoice data from billing service
+const MOCK_INVOICES: Invoice[] = [
+  { id: "inv_1", date: "2024-01-15", amount: 29, status: "paid" },
+  { id: "inv_2", date: "2024-02-15", amount: 29, status: "paid" },
+  { id: "inv_3", date: "2024-03-15", amount: 29, status: "pending" },
 ];
 
 interface BillingSectionProps {
@@ -167,6 +195,75 @@ export function BillingSection({ billingEmail, sendVia = "campaign", onSaveBilli
         >
           {saving ? "Saving…" : "Save"}
         </button>
+      </div>
+
+      <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-base font-bold text-gray-900">Payment Method</h3>
+          <button className="text-sm text-blue-600 font-semibold hover:text-blue-700">Add Payment Method</button>
+        </div>
+        {MOCK_PAYMENT_METHODS.length > 0 ? (
+          <div className="space-y-3">
+            {MOCK_PAYMENT_METHODS.map((method) => (
+              <div key={method.id} className="flex items-center justify-between p-4 rounded-xl border border-gray-100 bg-gray-50">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-6 rounded bg-blue-600 flex items-center justify-center text-white text-xs font-bold">
+                    {method.brand}
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-gray-900">•••• {method.last4}</p>
+                    <p className="text-xs text-gray-500">Expires {method.expiry}</p>
+                  </div>
+                </div>
+                <button className="text-sm text-gray-500 hover:text-gray-700">Edit</button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-gray-500">No payment methods added yet.</p>
+        )}
+      </div>
+
+      <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-base font-bold text-gray-900">Billing Address</h3>
+          <button className="text-sm text-blue-600 font-semibold hover:text-blue-700">Edit</button>
+        </div>
+        <div className="text-sm text-gray-600">
+          <p>No billing address on file.</p>
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+        <h3 className="text-base font-bold text-gray-900 mb-4">Billing History</h3>
+        {MOCK_INVOICES.length > 0 ? (
+          <div className="space-y-2">
+            <div className="grid grid-cols-4 text-xs font-semibold text-gray-500 uppercase tracking-wide px-4 py-2">
+              <span>Date</span>
+              <span>Amount</span>
+              <span>Status</span>
+              <span className="text-right">Action</span>
+            </div>
+            {MOCK_INVOICES.map((invoice) => (
+              <div key={invoice.id} className="grid grid-cols-4 items-center px-4 py-3 rounded-lg hover:bg-gray-50">
+                <span className="text-sm text-gray-900">{invoice.date}</span>
+                <span className="text-sm text-gray-900">${invoice.amount}</span>
+                <span className={`text-xs font-semibold px-2 py-1 rounded-full ${
+                  invoice.status === "paid" ? "bg-green-100 text-green-700" :
+                  invoice.status === "pending" ? "bg-amber-100 text-amber-700" :
+                  "bg-red-100 text-red-700"
+                }`}>
+                  {invoice.status}
+                </span>
+                <div className="text-right">
+                  <button className="text-sm text-blue-600 hover:text-blue-700">Download</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-gray-500">No invoices available.</p>
+        )}
       </div>
     </div>
   );

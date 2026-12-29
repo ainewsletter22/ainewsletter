@@ -1,32 +1,53 @@
 import { useEffect, useState } from "react";
 import { clientService } from "../services/clientService";
+import { useNavigate } from "react-router-dom";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
 interface ApiEmail {
     id: number;
+    source_id: number;
     head: string;
     source_type: "campaign" | "broadcast";
     total_recipients: number;
     sent_at: string;
+    brand_id?: number;
 }
 
 interface Campaign {
     id: number;
+    sourceId: number;
     name: string;
     clientCount: number;
     date: string;
     type: "campaign" | "broadcast";
+    brandId?: number;
 }
 
 // ── CampaignRow ────────────────────────────────────────────────────────────
 
 function CampaignRow({ campaign }: { campaign: Campaign }) {
+    const navigate = useNavigate();
+
+    const handleCampaignClick = () => {
+        console.log('[RecentCampaigns] Clicked campaign:', campaign);
+        if (campaign.brandId) {
+            // Navigate directly to the brand's newsletter page with the campaign data to open report view
+            // Use source_id to fetch the actual campaign/broadcast data
+            navigate(`/news-letter/brands/${campaign.brandId}`, { state: { viewCampaignReport: campaign.sourceId, source_type: campaign.type, campaignData: campaign } });
+        } else {
+            // Fallback to brands page if no brand ID
+            navigate('/news-letter/brands');
+        }
+    };
+
     return (
-        <tr className="border-b border-gray-50 hover:bg-gray-50 transition-colors">
-            <td className="py-3 px-4 text-xs text-gray-800">{campaign.name}</td>
+        <tr className="border-b border-gray-50 hover:bg-gray-50 transition-colors cursor-pointer" onClick={handleCampaignClick}>
+            <td className="py-3 px-4 text-xs text-gray-800 hover:text-blue-500">
+                {campaign.name}
+            </td>
             <td className="py-3 px-4 text-xs">
-                <span className="text-blue-500 font-medium hover:underline cursor-pointer">
+                <span className="text-gray-800 font-medium">
                     {campaign.clientCount}
                 </span>
             </td>
@@ -49,10 +70,12 @@ export default function RecentCampaigns() {
 
                 const formattedCampaigns: Campaign[] = data.map((email) => ({
                     id: email.id,
+                    sourceId: email.source_id,
                     name: email.head,
                     clientCount: email.total_recipients,
                     date: new Date(email.sent_at).toLocaleString(),
                     type: email.source_type,
+                    brandId: email.brand_id,
                 }));
 
                 setCampaigns(formattedCampaigns);

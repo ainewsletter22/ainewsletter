@@ -121,6 +121,13 @@ export default function GoalModal({ isOpen, onClose, onContinue, onDashboard }: 
 
         {/* Actions */}
         <div className="flex items-center justify-center gap-3">
+          
+          <button
+            onClick={onDashboard}
+            className="px-6 py-2.5 border border-gray-300 text-gray-700 font-semibold rounded-lg text-sm hover:bg-gray-50 transition-colors cursor-pointer"
+            >
+            Go to Dashboard
+          </button>
           <button
             onClick={() => {
               const selectedGoal = backendGoals.find((g) => g.id === selected);
@@ -130,12 +137,6 @@ export default function GoalModal({ isOpen, onClose, onContinue, onDashboard }: 
             className="px-8 py-2.5 bg-blue-500 hover:bg-blue-600 text-white font-semibold rounded-lg text-sm transition-colors flex items-center gap-2 cursor-pointer"
             >
             Continue <span className="text-base">→</span>
-          </button>
-          <button
-            onClick={onDashboard}
-            className="px-6 py-2.5 border border-gray-300 text-gray-700 font-semibold rounded-lg text-sm hover:bg-gray-50 transition-colors cursor-pointer"
-            >
-            Go to Dashboard
           </button>
         </div>
       </div>

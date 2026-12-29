@@ -15,14 +15,20 @@ import ResetPassword from './pages/public/ResetPassword';
 import PaymentCallbackPage from './pages/public/PaymentCallbackPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import PublicRoute from './components/PublicRoute';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuthStore } from './store/useAuthStore';
 import { loadPersistedAuth } from './services/authService';
 import ProtectedLayout from './components/ProtectedLayout';
+import { ImportProgressBar } from './components/ImportProgressBar';
+import { ImportProgressModal } from './components/modal/ImportProgressModal';
+import { useImportStore } from './store/useImportStore';
+import ImportSuccessModal from './components/modal/ImportSuccessModal';
 
 function App() {
   const setInitialized = useAuthStore((s) => s.setInitialized);
   const isInitialized = useAuthStore((s) => s.isInitialized);
+  const [showImportProgressModal, setShowImportProgressModal] = useState(false);
+  const { showSuccessModal, importedCount, duplicateCount, invalidCount, dismissSuccessModal } = useImportStore();
 
   useEffect(() => {
     const stored = loadPersistedAuth();
@@ -38,6 +44,27 @@ function App() {
 
   return (
     <Router>
+      <ImportProgressBar
+        variant="top"
+        onShowModal={() => setShowImportProgressModal(true)}
+        onCancel={() => {
+          // Simple cancel - backend will handle cleanup
+          useImportStore.getState().cancelImport();
+        }}
+      />
+      {showImportProgressModal && (
+        <ImportProgressModal
+          onClose={() => setShowImportProgressModal(false)}
+        />
+      )}
+      {showSuccessModal && (
+        <ImportSuccessModal
+          count={importedCount}
+          duplicateCount={duplicateCount}
+          invalidCount={invalidCount}
+          onClose={dismissSuccessModal}
+        />
+      )}
       <Routes>
         {/* Auth Routes (Guest Only) */}
         <Route element={<PublicRoute />}>

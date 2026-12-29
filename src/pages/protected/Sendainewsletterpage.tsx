@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useLocation } from "react-router-dom";
 import type { Brand, Newsletter, SendMethod } from "../../types/Types";
 import { NewslettersTab } from "./Newsletterstab";
 import { TemplatesTab } from "./Templatestab";
@@ -86,6 +86,7 @@ function HeroBanner({ onCreateNewsletter, brandName }: { onCreateNewsletter: () 
 export default function SendAINewsletterPage() {
   const navigate = useNavigate();
   const { brandId } = useParams();
+  const location = useLocation();
   const [activeTab, setActiveTab] = useState<Tab>("newsletters");
   const [modal, setModal] = useState<ActiveModal>({ type: "none" });
   const [brand, setBrand] = useState<Brand | null>(null);
@@ -93,6 +94,7 @@ export default function SendAINewsletterPage() {
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [previewTemplateId, setPreviewTemplateId] = useState<number | null>(null);
   const templatePreview = previewTemplateId !== null ? TEMPLATE_PREVIEWS[previewTemplateId] : null;
+  const pendingCampaignIdRef = useRef<number | null>(null);
 
 
   useEffect(() => {
@@ -176,6 +178,83 @@ export default function SendAINewsletterPage() {
 
     void loadBrand();
   }, [brandId]);
+
+  // Store pending campaign ID from navigation state and open report
+  useEffect(() => {
+    const state = location.state as { viewCampaignReport?: number; source_type?: "campaign" | "broadcast"; campaignData?: any } | null;
+    console.log('[SendAINewsletterPage] Navigation state:', state);
+    if (state?.viewCampaignReport && brand) {
+      console.log('[SendAINewsletterPage] Opening campaign report for ID:', state.viewCampaignReport, 'type:', state.source_type);
+      // Switch to newsletters tab to ensure data is loaded
+      setActiveTab("newsletters");
+      
+      // Fetch the full campaign/broadcast data by ID to get complete statistics
+      const loadAndOpenReport = async () => {
+        try {
+          let fullData;
+          if (state.source_type === "broadcast") {
+            console.log('[SendAINewsletterPage] Fetching broadcast by ID:', state.viewCampaignReport);
+            fullData = await broadcastService.getBroadcast(state.viewCampaignReport);
+          } else {
+            console.log('[SendAINewsletterPage] Fetching campaign by ID:', state.viewCampaignReport);
+            fullData = await campaignService.getCampaign(state.viewCampaignReport);
+          }
+          
+          console.log('[SendAINewsletterPage] Fetched full data:', fullData);
+          
+          if (fullData) {
+            const newsletter = {
+              id: fullData.id,
+              title: fullData.head || (state.source_type === 'broadcast' ? `Broadcast #${fullData.id}` : `Campaign #${fullData.id}`),
+              subtitle: state.source_type === 'broadcast' ? 'Broadcast' : 'Campaign',
+              date: fullData.sent_at ? new Date(fullData.sent_at).toLocaleString() : (fullData.createdAt ? new Date(fullData.createdAt).toLocaleString() : "N/A"),
+              opened: `${fullData.opened_count}/${fullData.total_recipients}`,
+              clicked: `${fullData.clicked_count}/${fullData.total_recipients}`,
+              status: state.source_type === 'broadcast' 
+                ? (fullData.BroadcastStatus?.name === "sent" ? "Complete" :
+                   fullData.BroadcastStatus?.name === "draft" ? "Draft" :
+                   fullData.BroadcastStatus?.name === "scheduled" ? "Scheduled" : "Sending")
+                : (fullData.status === 1 ? "Complete" : "Draft"),
+              type: state.source_type as 'campaign' | 'broadcast',
+              html: fullData.html,
+              preview: fullData.preview,
+              from_name: fullData.from_name,
+              footer: fullData.footer,
+              address: fullData.address,
+            };
+            console.log('[SendAINewsletterPage] Opening report modal with newsletter:', newsletter);
+            setModal({ type: "report", newsletter });
+          } else {
+            console.log('[SendAINewsletterPage] Failed to fetch campaign/broadcast data');
+          }
+        } catch (error) {
+          console.error('[SendAINewsletterPage] Failed to load campaign/broadcast:', error);
+          // Fallback to using campaignData from navigation if available
+          if (state.campaignData) {
+            console.log('[SendAINewsletterPage] Fallback to campaignData from navigation');
+            const newsletter = {
+              id: state.campaignData.id,
+              title: state.campaignData.name || `${state.source_type === 'broadcast' ? 'Broadcast' : 'Campaign'} #${state.campaignData.id}`,
+              subtitle: state.source_type === 'broadcast' ? 'Broadcast' : 'Campaign',
+              date: state.campaignData.date,
+              opened: 'N/A',
+              clicked: 'N/A',
+              status: 'Complete',
+              type: state.source_type as 'campaign' | 'broadcast',
+              html: undefined,
+              preview: undefined,
+              from_name: undefined,
+              footer: undefined,
+              address: undefined,
+            };
+            setModal({ type: "report", newsletter });
+          }
+        }
+      };
+      
+      loadAndOpenReport();
+    }
+  }, [location.state, brand]);
 
   // If brand is set but has no domains, try to load them via fallback
   useEffect(() => {

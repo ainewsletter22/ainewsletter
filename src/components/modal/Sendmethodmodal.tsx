@@ -11,6 +11,8 @@ import templateIconDark from '../../assets/templateDark.png';
 interface Props {
   onClose: () => void;
   onContinue: (method: SendMethod) => void;
+  onBack?: () => void;
+  clientName?: string;
 }
 
 const OPTIONS: { id: SendMethod; icon: string; label: string; desc: string }[] = [
@@ -19,7 +21,7 @@ const OPTIONS: { id: SendMethod; icon: string; label: string; desc: string }[] =
   { id: "template", icon: "🖥️", label: "Easy Templates", desc: "Quickly send emails using customizable templates." },
 ];
 
-export function SendMethodModal({ onClose, onContinue }: Props) {
+export function SendMethodModal({ onClose, onContinue, onBack, clientName }: Props) {
   const [selected, setSelected] = useState<SendMethod>("ai");
 
   return (
@@ -30,9 +32,12 @@ export function SendMethodModal({ onClose, onContinue }: Props) {
 
         <h2 className="text-3xl font-bold text-gray-900 mb-2">
           How do you want to{" "}
-          <span className="text-blue-600">send</span>
-          <br />
-          <span className="text-blue-600">your Newsletter?</span>
+          <span className="text-blue-600">send </span>
+          {clientName ? (
+            <span className="text-blue-600">to {clientName}?</span>
+          ) : (
+            <span className="text-blue-600">your Newsletter?</span>
+          )}
         </h2>
 
         <div className="grid grid-cols-3 gap-4 mt-6 mb-8">
@@ -73,9 +78,15 @@ export function SendMethodModal({ onClose, onContinue }: Props) {
         </div>
 
         <div className="flex gap-3 justify-center">
-          <Btn variant="outline" onClick={onClose}>
-            <span>✕</span> Cancel
-          </Btn>
+          {onBack ? (
+            <Btn variant="outline" onClick={onBack}>
+              ← Back
+            </Btn>
+          ) : (
+            <Btn variant="outline" onClick={onClose}>
+              <span>✕</span> Cancel
+            </Btn>
+          )}
           <Btn onClick={() => onContinue(selected)}>
             Continue <span>→</span>
           </Btn>

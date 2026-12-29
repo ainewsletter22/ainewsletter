@@ -6,6 +6,7 @@ import { aiWriterService } from "../../services/aiWriterService";
 import { composerWorkflowService } from "../../services/composerWorkflowService";
 import { brandService } from "../../services/brandService";
 import { clientService } from "../../services/clientService";
+import { broadcastService } from "../../services/broadcastService";
 import { deleteUploadedAsset, uploadAsset } from "../../services/apiClient";
 import { validateBroadcastSelection, getValidationErrorMessage } from "../../utils/sendValidation";
 import { draftService } from "../../services/draftService";
@@ -412,7 +413,8 @@ function buildTemplateLayout(templateId?: number, aiResult?: Record<string, unkn
       return { ...block, text: headline || block.text };
     }
     if (block.role === "footer") {
-      return { ...block, text: footer || block.text };
+      // Ensure footer always has default text so it shows by default
+      return { ...block, text: footer || block.text || "<p>Add your closing line or contact details.</p>" };
     }
     if (block.role === "image") {
       const nextIndex = fallback.blocks.filter((item) => item.role === "image").indexOf(block);
@@ -1161,7 +1163,7 @@ function ImageSlotInput({
 
       <div className="grid gap-6 sm:grid-cols-2">
         <label className="block">
-          <span className={labelClass}>Resize</span>
+          <span className={labelClass}>Resize image</span>
           <input
             type="range"
             min="50"
@@ -1240,6 +1242,7 @@ function EmailPreviewPane({
   templateLayout,
   onDownloadAttachment,
   brand,
+  categories,
 }: {
   form: ComposeForm;
   brandName: string;
@@ -1249,20 +1252,31 @@ function EmailPreviewPane({
   templateLayout: TemplateLayoutBlock[];
   onDownloadAttachment?: (attachment: ComposerAttachment) => void;
   brand?: Brand | null;
+  categories?: Category[];
 }) {
-  const senderName = brandName || form.name || "Your name";
+  const senderName = form.name || brandName || "Your name";
   const senderEmail = form.from || "your@email.com";
   const recipient = form.to || "recipient@email.com";
   const isBlankTemplate = !templateId || templateId === 0;
 
   // Generate compulsory footer for preview
-  const footerSettings = brand?.unsuscribe_information || brand?.footer_address || brand?.newsletter_badge !== undefined ? {
-    unsubscribeText: brand?.unsuscribe_information || "You are receiving this email because you opted in via our site.\n\nWant to change how you receive these emails?\nYou can unsubscribe from this list.",
-    companyName: brand?.footer_address?.split('\n')[0] || "Company Name",
-    address: brand?.footer_address?.split('\n')[1] || "99 Street Address",
-    cityStateZip: brand?.footer_address?.split('\n')[2] || "City, STATE 000-000",
-    removeBadge: brand?.newsletter_badge === false, // Hide badge only if newsletter_badge is explicitly false
-  } : null;
+  const footerSettings = brand?.footer ? {
+    unsubscribeText: brand.footer.unsubscribeText || "",
+    companyName: brand.footer.companyName || "",
+    address: brand.footer.address || "",
+    cityStateZip: brand.footer.cityStateZip || "",
+    removeBadge: brand.footer.removeBadge,
+  } : (brand?.unsuscribe_information || brand?.footer_address || brand?.newsletter_badge !== undefined ? {
+    unsubscribeText: brand?.unsuscribe_information || "",
+    companyName: brand?.footer_address?.split('\n')[0] || "",
+    address: brand?.footer_address?.split('\n')[1] || "",
+    cityStateZip: brand?.footer_address?.split('\n')[2] || "",
+    removeBadge: brand?.newsletter_badge === false,
+  } : null);
+
+  console.log("[EmailPreviewPane] brand.footer:", brand?.footer);
+  console.log("[EmailPreviewPane] brand.unsuscribe_information:", brand?.unsuscribe_information);
+  console.log("[EmailPreviewPane] footerSettings:", footerSettings);
 
   console.log("[EmailPreviewPane] brand.newsletter_badge:", brand?.newsletter_badge);
   console.log("[EmailPreviewPane] brand.logo:", brand?.logo);
@@ -1273,38 +1287,70 @@ function EmailPreviewPane({
   return (
     <div className="flex-1 overflow-y-auto bg-[#f2f6fc] px-6 py-8">
       <div className="mx-auto max-w-2xl rounded-xl border border-gray-200 bg-white shadow-sm">
-        <div className="border-b border-gray-100 px-6 py-4">
-          <h1 className="text-xl text-gray-900" style={{ fontFamily: "Arial, Helvetica, sans-serif" }}>
+        <div className="border-b border-gray-100 px-6 py-3">
+          <h1 className="text-lg text-gray-900" style={{ fontFamily: "Arial, Helvetica, sans-serif" }}>
             {form.subject || "(no subject)"}
           </h1>
         </div>
 
-        <div className="flex items-start gap-3 px-6 py-4">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-500 text-sm font-bold text-white">
-            {brandInitial || getInitialLetter(senderName)}
-          </div>
-          <div className="flex-1 min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="min-w-0">
-                <span className="text-sm font-semibold text-gray-900">{senderName}</span>
-                <span className="ml-2 text-sm text-gray-500">&lt;{senderEmail}&gt;</span>
-              </div>
-              <span className="shrink-0 text-xs text-gray-400">now</span>
+        {/* Only show sender info if there's a sender name or email */}
+        {(senderName || senderEmail) && (
+          <div className="flex items-start gap-3 px-6 py-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-500 text-sm font-bold text-white">
+              {brandInitial || getInitialLetter(senderName)}
             </div>
-            <p className="mt-0.5 text-xs text-gray-500">to {recipient}</p>
+            <div className="flex-1 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  {senderName && <span className="text-sm font-semibold text-gray-900">{senderName}</span>}
+                  {senderName && senderEmail && <span className="ml-2 text-sm text-gray-500">&lt;{senderEmail}&gt;</span>}
+                  {!senderName && senderEmail && <span className="text-sm text-gray-900">&lt;{senderEmail}&gt;</span>}
+                </div>
+                <span className="shrink-0 text-xs text-gray-400">now</span>
+              </div>
+              {recipient && <p className="mt-0.5 text-xs text-gray-500">to {recipient}</p>}
+            </div>
           </div>
-        </div>
+        )}
+
+        {/* Show recipient categories if selected */}
+        {form.clientCategoryIds && form.clientCategoryIds.length > 0 && categories && (
+          <div className="px-6 py-2 border-b border-gray-100">
+            <p className="text-xs text-gray-500 mb-1">Recipients:</p>
+            <div className="flex flex-wrap gap-2">
+              {form.clientCategoryIds.map(catId => {
+                const cat = categories.find(c => c.id === catId);
+                if (!cat) return null;
+                return (
+                  <span
+                    key={cat.id}
+                    className="inline-flex items-center gap-1 bg-gray-100 text-gray-700 text-xs py-1 px-2 rounded-full"
+                  >
+                    {cat.name}
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {isBlankTemplate ? (
           // The blank template has no fixed arrangement to preserve — it's a
           // freeform document, so the raw content is the whole story.
-          <div
-            className={`px-6 pb-6 text-[15px] leading-relaxed text-gray-800 ${RICH_TEXT_DISPLAY_CLASS}`}
-            style={{ fontFamily: "Arial, Helvetica, sans-serif", whiteSpace: "pre-wrap" }}
-            dangerouslySetInnerHTML={{
-              __html: `<style>img{display:inline-block;vertical-align:middle;border-radius:8px;cursor:pointer;margin:0 4px;}</style>` + (normalizeRichTextContent(form.body) ?? '<p style="color:#9CA3AF;">This email is empty.</p>') + footerHtml,
-            }}
-          />
+          <>
+            <div
+              className={`px-6 pb-4 text-[15px] leading-relaxed text-gray-800 ${RICH_TEXT_DISPLAY_CLASS}`}
+              style={{ fontFamily: "Arial, Helvetica, sans-serif", whiteSpace: "pre-wrap" }}
+              dangerouslySetInnerHTML={{
+                __html: `<style>img{display:inline-block;vertical-align:middle;border-radius:8px;cursor:pointer;margin:0 4px;}</style>` + (normalizeRichTextContent(form.body) ?? '<p style="color:#9CA3AF;">This email is empty.</p>'),
+              }}
+            />
+            {footerHtml && (
+              <div className="px-6 pb-4">
+                <div dangerouslySetInnerHTML={{ __html: footerHtml }} />
+              </div>
+            )}
+          </>
         ) : (
           // Preset templates have a specific visual arrangement (hero image,
           // split images, cards, etc.) — use EmailTemplateSnapshot for
@@ -1351,11 +1397,11 @@ function EmailPreviewPane({
 // ─── Compose Step ─────────────────────────────────────────────────────────────
 
 function ComposeStep({
-    form, onChange, onNext, brandId, templateId, templateLayout, onTemplateLayoutChange, onRegisterCleanup, onSwitchToBlankTemplate, onSaveDraft, isAutoSaving, prefilled, categories, draftId, brand, setNameFromManuallySet, brandName,
+    form, onChange, onNext, brandId, templateId, templateLayout, onTemplateLayoutChange, onRegisterCleanup, onSwitchToBlankTemplate, onSaveDraft, isAutoSaving, prefilled, categories, draftId, brand, setNameFromManuallySet, brandName, isSingleClientSend, onClose,
   }: {
     form: ComposeForm;
     onChange: <K extends keyof ComposeForm>(k: K, v: ComposeForm[K]) => void;
-    onClose: () => void;
+    onClose?: () => void;
     onNext: () => void;
     brandId?: number;
     templateId?: number;
@@ -1383,17 +1429,31 @@ function ComposeStep({
     brand?: Brand | null;
     setNameFromManuallySet?: (value: boolean) => void;
     brandName?: string;
+    isSingleClientSend?: boolean;
   }) {
   const isBlankTemplate = !templateId || templateId === 0;
 
   // Generate compulsory footer for editor view (non-editable)
-  const footerSettings = brand?.unsuscribe_information || brand?.footer_address || brand?.newsletter_badge !== undefined ? {
-    unsubscribeText: brand?.unsuscribe_information || "You are receiving this email because you opted in via our site.\n\nWant to change how you receive these emails?\nYou can unsubscribe from this list.",
-    companyName: brand?.footer_address?.split('\n')[0] || "Company Name",
-    address: brand?.footer_address?.split('\n')[1] || "99 Street Address",
-    cityStateZip: brand?.footer_address?.split('\n')[2] || "City, STATE 000-000",
-    removeBadge: brand?.newsletter_badge === false, // Hide badge only if newsletter_badge is explicitly false
-  } : null;
+  const footerSettings = brand?.footer ? {
+    unsubscribeText: brand.footer.unsubscribeText || "",
+    companyName: brand.footer.companyName || "",
+    address: brand.footer.address || "",
+    cityStateZip: brand.footer.cityStateZip || "",
+    removeBadge: brand.footer.removeBadge,
+  } : (brand?.unsuscribe_information || brand?.footer_address || brand?.newsletter_badge !== undefined ? {
+    unsubscribeText: brand?.unsuscribe_information || "",
+    companyName: brand?.footer_address?.split('\n')[0] || "",
+    address: brand?.footer_address?.split('\n')[1] || "",
+    cityStateZip: brand?.footer_address?.split('\n')[2] || "",
+    removeBadge: brand?.newsletter_badge === false,
+  } : {
+    // Default footer settings when brand has none configured
+    unsubscribeText: "You're receiving this email because you subscribed to our newsletter.",
+    companyName: brand?.name || "",
+    address: "",
+    cityStateZip: "",
+    removeBadge: false,
+  });
 
   const footerHtml = footerSettings ? generateEmailFooter(footerSettings, "campaign", brand?.logo || defaultLogo) : "";
 
@@ -1410,6 +1470,7 @@ function ComposeStep({
   const [activeEditorHandle, setActiveEditorHandle] = useState<ComposerEditorHandle | null>(null);
   const [rewrittenText, setRewrittenText] = useState<string | null>(null);
   const [brandInitial] = useState(getInitialLetter(brand?.fromName || "B"));
+  const [userHeadlines, setUserHeadlines] = useState<string[]>([]);
   // Requirement #6: highlight text anywhere in the composer -> it flows into
   // the AI Writer prompt -> "Approve" writes the rewrite back into exactly
   // where it was highlighted, on whichever block it came from.
@@ -1433,6 +1494,13 @@ function ComposeStep({
       setAttachments(prefilled.attachments);
     }
   }, [prefilled?.attachments]);
+
+  // Initialize user headlines from AI flow
+  useEffect(() => {
+    if (prefilled?.aiResult && Array.isArray(prefilled.aiResult.headlines)) {
+      setUserHeadlines(prefilled.aiResult.headlines as string[]);
+    }
+  }, [prefilled?.aiResult]);
 
   // Sync local attachments state with compose.attachments for draft saving
   useEffect(() => {
@@ -1989,6 +2057,10 @@ function ComposeStep({
   const handleAddImageClick = () => {
     activateImageAction();
 
+    // Close other panels when opening image panel
+    setShowAttachmentsPanel(false);
+    setShowAIWriter(false);
+
     if (isBlankTemplate) {
       setSelectedBlankImageSrc(null);
       setShowImagePanel((value) => !value);
@@ -2025,6 +2097,8 @@ function ComposeStep({
     if (shouldOpen) {
       deactivateImageAction();
       setShowAIWriter(false);
+      setShowImagePanel(false);
+      setSelectedBlankImageSrc(null);
     }
   };
 
@@ -2038,6 +2112,8 @@ function ComposeStep({
     if (shouldOpen) {
       deactivateImageAction();
       setShowAttachmentsPanel(false);
+      setShowImagePanel(false);
+      setSelectedBlankImageSrc(null);
     }
   };
 
@@ -2349,8 +2425,8 @@ function ComposeStep({
   return (
     <div className="flex flex-col h-full relative">
       {/* Toolbar header */}
-      <div className="px-6 py-4 border-b border-gray-100">
-        <div className="flex flex-col gap-4">
+      <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+        <div className="flex flex-col gap-4 flex-1">
           {/* Row 1: Name/From + Preview/Save/Send */}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-3 lg:justify-between">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-3 min-w-0">
@@ -2390,6 +2466,21 @@ function ComposeStep({
                   />
                 </div>
               </div>
+              <div className="flex items-center gap-3">
+                <div className="text-xs text-gray-400">Reply email:</div>
+                <div className="flex items-center gap-2 rounded-full bg-gray-100 py-1 pl-1 pr-4 text-sm text-gray-700">
+                  <input
+                    type="text"
+                    value={form.replyTo}
+                    onChange={(e) => {
+                      console.log("[EmailComposer] Reply email changed:", e.target.value);
+                      onChange("replyTo", e.target.value);
+                    }}
+                    className="bg-transparent focus:outline-none min-w-0"
+                    placeholder="reply@email.com"
+                  />
+                </div>
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <button
@@ -2415,7 +2506,8 @@ function ComposeStep({
               </button>
               <button
                 onClick={onNext}
-                className="inline-flex items-center gap-3 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold pl-4 pr-3 py-2 rounded-md transition-colors"
+                disabled={isSingleClientSend ? false : form.clientCategoryIds.length === 0 || !form.subject?.trim() || !form.replyTo?.trim()}
+                className="inline-flex items-center gap-3 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold pl-4 pr-3 py-2 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Send Now
                 <span className="flex items-center border-l border-white/30 pl-3">
@@ -2425,9 +2517,9 @@ function ComposeStep({
             </div>
           </div>
 
-          {/* Row 2: To field - full width */}
+          {/* Row 2: Audience field - full width */}
           <div className="flex items-center gap-3 max-w-full">
-            <div className="text-xs text-gray-400 shrink-0">Recipient:</div>
+            <div className="text-xs text-gray-400 shrink-0 cursor-pointer hover:text-blue-600 transition-colors" onClick={() => window.location.href = '/manage-clients'}>Audience:</div>
             <div className="flex-1 flex items-center gap-2 min-w-0">
               {/* Selected recipient chips */}
               <div className="flex flex-wrap gap-2 flex-1 items-center">
@@ -2441,81 +2533,99 @@ function ComposeStep({
                     >
                       <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 text-xs font-bold text-white">{getInitialLetter(cat.name)}</span>
                       {cat.name}
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onChange("clientCategoryIds", form.clientCategoryIds.filter(id => id !== cat.id));
-                        }}
-                        className="ml-1 text-gray-400 hover:text-gray-600"
-                      >
-                        ×
-                      </button>
+                      {!isSingleClientSend && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onChange("clientCategoryIds", form.clientCategoryIds.filter(id => id !== cat.id));
+                          }}
+                          className="ml-1 text-gray-400 hover:text-gray-600"
+                        >
+                          ×
+                        </button>
+                      )}
                     </span>
                   );
                 })}
               </div>
-              {/* Recipient dropdown icon */}
-              <div className="relative shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setShowRecipientDropdown(!showRecipientDropdown)}
-                  className="text-gray-400 hover:text-gray-600 p-1"
-                  title="Add recipients"
-                >
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                  </svg>
-                </button>
-                {showRecipientDropdown && (
-                  <div className="absolute top-full -right-25 mt-2 w-80 bg-white border border-gray-200 rounded-lg shadow-lg z-100 max-h-60 overflow-y-auto">
-                    {categories?.length === 0 ? (
-                      <p className="text-sm text-gray-400 p-3">No categories available</p>
-                    ) : (
-                      categories?.map(cat => {
-                        const isSelected = form.clientCategoryIds.includes(cat.id);
-                        const isBroadcast = brand?.sendVia === "broadcast";
-                        const exceedsLimit = isBroadcast && cat.count && cat.count > 250000;
-                        const wouldExceedMaxCategories = isBroadcast && !isSelected && form.clientCategoryIds.length >= 3;
-                        const isDisabled = exceedsLimit || wouldExceedMaxCategories;
+              {/* Recipient dropdown icon - hide for single client send */}
+              {!isSingleClientSend && (
+                <div className="relative shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setShowRecipientDropdown(!showRecipientDropdown)}
+                    className="text-gray-400 hover:text-gray-600 p-1"
+                    title="Add recipients"
+                  >
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </button>
+                  {showRecipientDropdown && (
+                    <div className="absolute top-full -right-25 mt-2 w-80 bg-white border border-gray-200 rounded-lg shadow-lg z-100 max-h-60 overflow-y-auto">
+                      {(() => {
+                        console.log("[EmailComposer] Rendering recipient dropdown:");
+                        console.log("[EmailComposer] Available categories:", categories?.map(c => ({ id: c.id, name: c.name, count: c.count })));
+                        console.log("[EmailComposer] Selected category IDs:", form.clientCategoryIds);
+                        return null;
+                      })()}
+                      {categories?.length === 0 ? (
+                        <p className="text-sm text-gray-400 p-3">No categories available</p>
+                      ) : (
+                        categories?.map(cat => {
+                          const isSelected = form.clientCategoryIds.includes(cat.id);
+                          const isBroadcast = brand?.sendVia === "broadcast";
+                          const exceedsLimit = isBroadcast && cat.count && cat.count > 250000;
+                          const wouldExceedMaxCategories = isBroadcast && !isSelected && form.clientCategoryIds.length >= 3;
+                          const isDisabled = exceedsLimit || wouldExceedMaxCategories;
 
-                        return (
-                          <button
-                            key={cat.id}
-                            type="button"
-                            disabled={isDisabled}
-                            onClick={() => {
-                              if (!isDisabled) {
-                                onChange("clientCategoryIds", [...form.clientCategoryIds, cat.id]);
-                                setShowRecipientDropdown(false);
-                              }
-                            }}
-                            className={`w-full text-left px-3 py-2 hover:bg-gray-50 border-b border-gray-100 last:border-0 ${isDisabled ? "opacity-50 cursor-not-allowed" : ""}`}
-                          >
-                            <div className="flex items-center justify-between">
-                              <span className="text-sm text-gray-700">{cat.name}</span>
-                              {cat.count !== undefined && cat.count !== null && (
-                                <span className="text-xs text-gray-500">
-                                  ({cat.count.toLocaleString()})
-                                </span>
+                          console.log(`[EmailComposer] Dropdown item: "${cat.name}" (ID: ${cat.id}), selected=${isSelected}, disabled=${isDisabled}`);
+
+                          return (
+                            <button
+                              key={cat.id}
+                              type="button"
+                              disabled={isDisabled}
+                              onClick={() => {
+                                if (!isDisabled) {
+                                  onChange("clientCategoryIds", [...form.clientCategoryIds, cat.id]);
+                                  setShowRecipientDropdown(false);
+                                }
+                              }}
+                              className={`w-full text-left px-3 py-2 hover:bg-gray-50 border-b border-gray-100 last:border-0 ${isDisabled ? "opacity-50 cursor-not-allowed" : ""}`}
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="text-sm text-gray-700">{cat.name}</span>
+                                {cat.count !== undefined && cat.count !== null && (
+                                  <span className="text-xs text-gray-500">
+                                    ({cat.count.toLocaleString()})
+                                  </span>
+                                )}
+                              </div>
+                              {exceedsLimit && (
+                                <span className="text-xs text-red-600 block mt-1">Exceeds 250k limit</span>
                               )}
-                            </div>
-                            {exceedsLimit && (
-                              <span className="text-xs text-red-600 block mt-1">Exceeds 250k limit</span>
-                            )}
-                            {wouldExceedMaxCategories && (
-                              <span className="text-xs text-amber-600 block mt-1">Max 3 categories</span>
-                            )}
-                          </button>
-                        );
-                      })
-                    )}
-                  </div>
-                )}
-              </div>
+                              {wouldExceedMaxCategories && (
+                                <span className="text-xs text-amber-600 block mt-1">Max 3 categories</span>
+                              )}
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>
+        <button
+          onClick={() => onClose?.()}
+          className="text-gray-400 hover:text-gray-600 transition-colors ml-4"
+        >
+          <X className="h-6 w-6" />
+        </button>
       </div>
 
       {isPreviewMode ? (
@@ -2528,6 +2638,7 @@ function ComposeStep({
           templateLayout={templateLayout}
           onDownloadAttachment={handleDownloadAttachment}
           brand={brand}
+          categories={categories}
         />
       ) : (
         <>
@@ -2535,12 +2646,28 @@ function ComposeStep({
           <div className="px-6 pt-4 pb-2">
             <div className="flex items-center gap-3">
               <span className="text-xs text-gray-400 w-16">Subject:</span>
-              <input
-                className="flex-1 rounded-lg border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                value={form.subject}
-                onChange={e => onChange("subject", e.target.value)}
-                placeholder="Email subject line"
-              />
+              <div className="flex-1 flex items-center gap-2">
+                <input
+                  className="flex-1 rounded-lg border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  value={form.subject}
+                  onChange={e => onChange("subject", e.target.value)}
+                  placeholder="Email subject line"
+                />
+                {userHeadlines.length > 0 && (
+                  <select
+                    className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-700"
+                    onChange={(e) => onChange("subject", e.target.value)}
+                    value={userHeadlines.includes(form.subject) ? form.subject : ""}
+                  >
+                    <option value="">Select your headline</option>
+                    {userHeadlines.map((headline, index) => (
+                      <option key={index} value={headline}>
+                        {headline}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
               <button
                 onClick={handleRewriteSubject}
                 disabled={isSubjectRewriting}
@@ -2670,6 +2797,15 @@ function ComposeStep({
                           )}
                         </div>
                       </div>
+                    )}
+
+                    {/* Compulsory footer for blank template */}
+                    {footerHtml && (
+                      <div
+                        className="mt-6 rounded-[20px] border border-slate-200 bg-slate-50 p-4 overflow-auto"
+                        onClick={(e) => e.stopPropagation()}
+                        dangerouslySetInnerHTML={{ __html: footerHtml }}
+                      />
                     )}
                   </div>
                 ) : (
@@ -2815,7 +2951,7 @@ function ComposeStep({
             onMouseDown={handleAIRewriteMouseDown}
             onClick={handleAIRewriteClick}
             title="AI Writer"
-            className={`flex flex-col gap-0.5 h-16 w-16 items-center justify-center rounded-full text-base shadow-lg transition-colors ${showAIWriter ? "border-blue-600 bg-blue-600 text-white" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"}`}
+            className={`flex flex-col gap-0.5 h-16 w-16 items-center justify-center rounded-full border text-base shadow-lg transition-colors ${showAIWriter ? "border-blue-600 bg-blue-600 text-white" : "border-gray-200 bg-white text-gray-600 hover:bg-gray-50"}`}
           >
              <img src={aiWriter} className={`w-5 h-5 ${!showAIWriter ? "brightness-0": "  "}`} alt="" />
             <p className="text-[9px] leading-none">Ai Writer</p>
@@ -2892,14 +3028,19 @@ function ComposeStep({
 // ─── Confirm Step ─────────────────────────────────────────────────────────────
 
 function ConfirmStep({
-  form, onChange, onSend, sent, categories, isSending, sendError, isSingleClientSend, onClose, broadcastResults,
+  form, onChange, onSend, onSendTest, onBack, sent, categories, isSending, isSendingTest, testSendSuccess, testSendError, sendError, isSingleClientSend, onClose, broadcastResults,
 }: {
   form: ConfirmForm;
   onChange: <K extends keyof ConfirmForm>(k: K, v: ConfirmForm[K]) => void;
   onSend: () => void;
+  onSendTest: () => void;
+  onBack: () => void;
   sent: boolean;
   categories: Category[];
   isSending: boolean;
+  isSendingTest: boolean;
+  testSendSuccess: string | null;
+  testSendError: string | null;
   sendError: string | null;
   isSingleClientSend?: boolean;
   onClose?: () => void;
@@ -2985,17 +3126,27 @@ function ConfirmStep({
               onChange={e => onChange("testEmail", e.target.value)}
               placeholder="your@email.com"
             />
-            <button className="border border-gray-300 text-gray-700 text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-50 transition-colors">
-              Send Test
+            <button 
+              onClick={onSendTest}
+              disabled={isSendingTest || !form.testEmail?.trim()}
+              className="border border-gray-300 text-gray-700 text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {isSendingTest ? "Sending..." : "Send Test"}
             </button>
           </div>
+          {testSendSuccess && (
+            <p className="mt-2 text-sm text-green-600">{testSendSuccess}</p>
+          )}
+          {testSendError && (
+            <p className="mt-2 text-sm text-red-600">{testSendError}</p>
+          )}
         </div>
 
         <hr className="border-gray-100 mb-6" />
 
         <button
           onClick={onSend}
-          disabled={isSending || (isSingleClientSend ? false : form.clientCategoryIds.length === 0)}
+          disabled={isSending || (isSingleClientSend ? false : form.clientCategoryIds.length === 0 || (!form.isFromAIFlow && !form.subject?.trim()))}
           className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
         >
           {isSending ? (
@@ -3022,7 +3173,15 @@ function ConfirmStep({
 
   return (
     <div className="px-8 py-10 max-w-xl mx-auto w-full">
-      <h2 className="text-2xl font-bold text-gray-900 text-center mb-1">You're almost ready</h2>
+      <div className="flex items-center justify-between mb-6">
+        <h2 className="text-2xl font-bold text-gray-900">You're almost ready</h2>
+        <button
+          onClick={onBack}
+          className="text-gray-400 hover:text-gray-600 transition-colors"
+        >
+          <X className="h-6 w-6" />
+        </button>
+      </div>
       <p className="text-gray-500 text-sm text-center mb-8">review your broadcast before sending</p>
 
       {/* Test email */}
@@ -3035,18 +3194,27 @@ function ConfirmStep({
             onChange={e => onChange("testEmail", e.target.value)}
             placeholder="your@email.com"
           />
-          <button className="border border-gray-300 text-gray-700 text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-50 transition-colors">
-            Send Test
+          <button 
+            onClick={onSendTest}
+            disabled={isSendingTest || !form.testEmail?.trim()}
+            className="border border-gray-300 text-gray-700 text-sm font-semibold px-4 py-2.5 rounded-xl hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isSendingTest ? "Sending..." : "Send Test"}
           </button>
         </div>
+        {testSendSuccess && (
+          <p className="mt-2 text-sm text-green-600">{testSendSuccess}</p>
+        )}
+        {testSendError && (
+          <p className="mt-2 text-sm text-red-600">{testSendError}</p>
+        )}
       </div>
 
       <hr className="border-gray-100 mb-6" />
 
       {/* Delivery */}
       <div className="mb-6">
-        <h3 className="font-bold text-gray-900 mb-1">Delivery</h3>
-        <p className="text-sm text-gray-500 mb-4">Send Now! or Schedule in future</p>
+        <h3 className="font-bold text-gray-900 mb-4">Delivery</h3>
         <div className="space-y-3">
           <label className="flex items-center gap-3 cursor-pointer">
             <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${form.delivery === "now" ? "border-blue-600" : "border-gray-300"}`}>
@@ -3096,23 +3264,32 @@ function ConfirmStep({
         )}
       </div>
 
-      <button
-        onClick={onSend}
-        disabled={isSending}
-        className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-      >
-        {isSending ? (
-          <>
-            <svg className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-            </svg>
-            {form.delivery === "now" ? "Sending..." : "Scheduling..."}
-          </>
-        ) : (
-          form.delivery === "now" ? "Send Now" : "Schedule Broadcast"
-        )}
-      </button>
+      <div className="flex gap-3">
+        <button
+          onClick={onBack}
+          disabled={isSending}
+          className="flex-1 border border-gray-300 text-gray-700 font-semibold py-3 rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          ← Back
+        </button>
+        <button
+          onClick={onSend}
+          disabled={isSending || (isSingleClientSend ? false : form.clientCategoryIds.length === 0 || !form.subject?.trim())}
+          className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+        >
+          {isSending ? (
+            <>
+              <svg className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+              </svg>
+              {form.delivery === "now" ? "Sending..." : "Scheduling..."}
+            </>
+          ) : (
+            form.delivery === "now" ? "Send Now" : "Schedule Broadcast"
+          )}
+        </button>
+      </div>
 
       {sendError && (
         <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-xl">
@@ -3129,6 +3306,9 @@ export function EmailComposerModal({ onClose, prefilled, templateId, brand, draf
   const [step, setStep] = useState<ComposerStep>("compose");
   const [sent, setSent] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [isSendingTest, setIsSendingTest] = useState(false);
+  const [testSendSuccess, setTestSendSuccess] = useState<string | null>(null);
+  const [testSendError, setTestSendError] = useState<string | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const [broadcastResults, setBroadcastResults] = useState<any[] | null>(null);
   const user = useAuthStore((state) => state.user);
@@ -3148,6 +3328,7 @@ export function EmailComposerModal({ onClose, prefilled, templateId, brand, draf
   const [nameFromManuallySet, setNameFromManuallySet] = useState(false);
   const [brandName, setBrandName] = useState(brand?.fromName || "");
   const [brandFromEmail, setBrandFromEmail] = useState(brand?.fromEmail || "");
+  const [brandReplyEmail, setBrandReplyEmail] = useState(brand?.replyToEmail || "");
 
   useEffect(() => {
     // Only clear templateOverride if we're not loading from a draft
@@ -3175,6 +3356,7 @@ export function EmailComposerModal({ onClose, prefilled, templateId, brand, draf
   const [compose, setCompose] = useState<ComposeForm>({
     name: user ? `${user.first_name} ${user.last_name}` : "User",
     from: user?.email || "",
+    replyTo: brand?.replyToEmail || "",
     to: "",
     subject: prefilled?.subject ?? "",
     preview: prefilled?.preview ?? "",
@@ -3182,22 +3364,43 @@ export function EmailComposerModal({ onClose, prefilled, templateId, brand, draf
     attachments: [], // Initialize empty, will be synced from local attachments state
     footer: prefilled?.footer ?? "",
     address: prefilled?.address ?? "",
-    clientCategoryIds: [], // Track selected recipient categories in compose step
+    clientCategoryIds: preSelectedCategoryId ? [preSelectedCategoryId] : [], // Track selected recipient categories in compose step
   });
   const [categories, setCategories] = useState<Category[]>([]);
 
-  // Fetch categories for recipient selection in confirm step
+  // Fetch brand's synced categories for recipient selection in compose step
   useEffect(() => {
     const fetchCategories = async () => {
       try {
-        const cats = await clientService.getCategories();
-        setCategories(cats);
+        // Fetch all categories first
+        const allCats = await clientService.getCategories();
+        
+        // Fetch synced categories for this brand
+        if (brandId) {
+          const syncedData = await broadcastService.getSyncedCategories();
+          
+          // Get actually synced categories from API only
+          const syncedIds = syncedData.synced_categories
+            .filter(cat => cat.brand_id === Number(brandId))
+            .map(cat => cat.client_cat_id);
+          
+          console.log("[EmailComposer] API synced IDs:", syncedIds);
+          console.log("[EmailComposer] All categories:", allCats.map(c => ({ id: c.id, name: c.name })));
+          
+          // Filter categories to only show synced ones
+          const syncedCategories = allCats.filter(cat => syncedIds.includes(cat.id));
+          setCategories(syncedCategories);
+        } else {
+          // If no brandId, show no categories
+          setCategories([]);
+        }
       } catch (error) {
         console.error("Failed to fetch categories:", error);
+        setCategories([]);
       }
     };
     void fetchCategories();
-  }, []);
+  }, [brandId, brand]);
 
   const [confirm, setConfirm] = useState<ConfirmForm>({
     testEmail: user?.email || "",
@@ -3223,6 +3426,7 @@ export function EmailComposerModal({ onClose, prefilled, templateId, brand, draf
     if (!brandId) {
       setBrandName(brand?.fromName || "");
       setBrandFromEmail(brand?.fromEmail || "");
+      setBrandReplyEmail(brand?.replyToEmail || "");
       return;
     }
 
@@ -3239,18 +3443,23 @@ export function EmailComposerModal({ onClose, prefilled, templateId, brand, draf
         console.log('Fetched brand data:', brandData);
         const nextName = brandData.from_name || brandData.brand_name || "";
         const nextFromEmail = brandData.from_email || "";
+        const nextReplyEmail = brandData.reply_to_email || "";
+        console.log('[EmailComposerModal] Brand loading reply email:', { reply_to_email: brandData.reply_to_email, nextReplyEmail });
         setBrandName(nextName || "Your Brand");
         setBrandFromEmail(nextFromEmail);
+        setBrandReplyEmail(nextReplyEmail);
 
         // Update compose state with brand information
         // Name: only update if not manually set and current value is empty or default
         // From: always update to brand email (brand email should always be used)
-        console.log('[EmailComposerModal] Brand loading: updating name/from from brand', { currentName: compose.name, currentFrom: compose.from, brandName: nextName, brandFromEmail: nextFromEmail, nameFromManuallySet });
+        // Reply: always update to brand reply email (brand reply email should always be used)
+        console.log('[EmailComposerModal] Brand loading: updating name/from/reply from brand', { currentName: compose.name, currentFrom: compose.from, currentReplyTo: compose.replyTo, brandName: nextName, brandFromEmail: nextFromEmail, brandReplyEmail: nextReplyEmail, nameFromManuallySet });
         const defaultUserName = user ? `${user.first_name} ${user.last_name}` : "User";
         setCompose((current) => ({
           ...current,
           name: (!nameFromManuallySet && (current.name === "" || current.name === defaultUserName)) ? (nextName || current.name) : current.name,
           from: nextFromEmail || current.from, // Always use brand from email
+          replyTo: nextReplyEmail || current.replyTo, // Always use brand reply email
         }));
       } catch (error) {
         console.error("Failed to load brand details:", error);
@@ -3263,6 +3472,34 @@ export function EmailComposerModal({ onClose, prefilled, templateId, brand, draf
       isMounted = false;
     };
   }, [brandId, nameFromManuallySet]);
+
+  // Watch for brand prop changes and update sender name/from/reply accordingly
+  useEffect(() => {
+    if (brand) {
+      const brandData = brand as any;
+      const nextName = brandData.from_name || brandData.brand_name || brand.fromName || "";
+      const nextFromEmail = brandData.from_email || brand.fromEmail || "";
+      const nextReplyEmail = brandData.reply_to_email || brand.replyToEmail || "";
+      
+      console.log("[EmailComposerModal] Brand prop changed:", { brand, brandData, nextReplyEmail, reply_to_email: brandData.reply_to_email, replyToEmail: brand.replyToEmail });
+      
+      setBrandName(nextName || "Your Brand");
+      setBrandFromEmail(nextFromEmail);
+      setBrandReplyEmail(nextReplyEmail);
+
+      // Update compose state when brand data changes
+      // Name: only update if not manually set
+      // From: always update to brand email
+      // Reply: always update to brand reply email
+      const defaultUserName = user ? `${user.first_name} ${user.last_name}` : "User";
+      setCompose((current) => ({
+        ...current,
+        name: (!nameFromManuallySet && (current.name === "" || current.name === defaultUserName)) ? (nextName || current.name) : current.name,
+        from: nextFromEmail || current.from,
+        replyTo: nextReplyEmail || current.replyTo,
+      }));
+    }
+  }, [brand, nameFromManuallySet]);
 
   useEffect(() => {
     // Build initial template layout, but don't override if we have prefilled templateLayout
@@ -3624,6 +3861,47 @@ export function EmailComposerModal({ onClose, prefilled, templateId, brand, draf
     }
   };
 
+  const handleSendTest = async () => {
+    if (isSendingTest || !confirm.testEmail?.trim()) return;
+
+    setIsSendingTest(true);
+    setTestSendSuccess(null);
+    setTestSendError(null);
+    try {
+      // Ensure draft is saved first
+      if (!currentDraftId) {
+        console.log('[EmailComposer] Saving draft before test send...');
+        await saveDraft();
+      }
+
+      const draftIdNumber = currentDraftId;
+      if (!draftIdNumber) {
+        throw new Error("No draft ID available for test send");
+      }
+
+      console.log('[EmailComposer] Sending test email to:', confirm.testEmail);
+      
+      // Update draft with test_email field (backend requires this before test-send)
+      await draftService.updateDraft(draftIdNumber, {
+        test_email: confirm.testEmail,
+      });
+      
+      // Call test send API
+      await broadcastService.sendTestEmail(draftIdNumber, confirm.testEmail);
+      
+      setTestSendSuccess(`Test email sent to ${confirm.testEmail}`);
+      setTimeout(() => setTestSendSuccess(null), 5000);
+    } catch (error: any) {
+      console.error('[EmailComposer] Test send failed:', error);
+      const errorMessage = error?.response?.data?.message || error?.response?.data?.error || error?.message || "Failed to send test email";
+      console.error('[EmailComposer] Backend error details:', error?.response?.data);
+      setTestSendError(errorMessage);
+      setTimeout(() => setTestSendError(null), 5000);
+    } finally {
+      setIsSendingTest(false);
+    }
+  };
+
   const handleSend = async () => {
     if (isSending) return;
 
@@ -3784,6 +4062,27 @@ export function EmailComposerModal({ onClose, prefilled, templateId, brand, draf
           console.log('[EmailComposer] Broadcast payload:', broadcastPayload);
           const broadcastResult = await composerWorkflowService.sendBroadcast(broadcastPayload);
           console.log('[EmailComposer] Broadcast sent successfully:', broadcastResult);
+          
+          // Check if any broadcasts failed due to plan limits
+          const failedResults = broadcastResult?.filter((r: any) => r.status === "failed") || [];
+          if (failedResults.length > 0) {
+            // Check if any error is about plan/segment limits
+            const planLimitError = failedResults.find((r: any) => 
+              r.error?.includes("plan includes") || 
+              r.error?.includes("segments") ||
+              r.error?.includes("audience limit")
+            );
+            if (planLimitError) {
+              const failedCount = failedResults.length;
+              const totalCount = confirm.clientCategoryIds.length;
+              throw new Error(
+                `Your email plan has a limit on the number of audiences (segments) you can use. ${failedCount} of ${totalCount} folders failed to send. ` +
+                `To fix this, go to Brand Settings > Email Server Sync Management and unsync at least ${failedCount} folder(s) ` +
+                `so that your selected folders can be sent. Alternatively, upgrade your plan to increase your audience limit.`
+              );
+            }
+          }
+          
           setBroadcastResults(broadcastResult);
         } else {
           // Campaign mode (normal sending)
@@ -3818,7 +4117,7 @@ export function EmailComposerModal({ onClose, prefilled, templateId, brand, draf
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-gray-100 flex flex-col">
+    <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex flex-col">
       {/* Step header */}
       <div className="bg-white border-b border-gray-200 px-6 py-3 flex items-center justify-between">
         <div className="flex-1" />
@@ -3834,7 +4133,7 @@ export function EmailComposerModal({ onClose, prefilled, templateId, brand, draf
           </div>
         </div>
         <div className="flex-1 flex justify-end">
-          <button onClick={() => void handleModalClose()} className="text-gray-400 hover:text-gray-700 text-xl w-8 h-8 flex items-center justify-center rounded-lg hover:bg-gray-100">✕</button>
+          <button onClick={() => step === "confirm" ? setStep("compose") : void handleModalClose()} className="text-gray-400 hover:text-gray-700 text-xl w-8 h-8 flex items-center justify-center rounded-lg hover:bg-gray-100">✕</button>
         </div>
       </div>
 
@@ -3873,15 +4172,21 @@ export function EmailComposerModal({ onClose, prefilled, templateId, brand, draf
             draftId={currentDraftId ?? undefined}
             setNameFromManuallySet={setNameFromManuallySet}
             brandName={brandName}
+            isSingleClientSend={isSingleClientSend}
           />
         ) : (
           <ConfirmStep
             form={confirm}
             onChange={(k, v) => setConfirm(f => ({ ...f, [k]: v }))}
             onSend={handleSend}
+            onSendTest={handleSendTest}
+            onBack={() => setStep("compose")}
             sent={sent}
             categories={categories}
             isSending={isSending}
+            isSendingTest={isSendingTest}
+            testSendSuccess={testSendSuccess}
+            testSendError={testSendError}
             sendError={sendError}
             isSingleClientSend={isSingleClientSend}
             onClose={onClose}

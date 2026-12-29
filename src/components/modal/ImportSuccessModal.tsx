@@ -1,7 +1,14 @@
 import Overlay from "../Overlay";
 import importSuccess from "../../assets/successContact.png";
 
-function ImportSuccessModal({ count, onClose }: { count: number; onClose: () => void }) {
+interface ImportSuccessModalProps {
+  count: number;
+  duplicateCount?: number;
+  invalidCount?: number;
+  onClose: () => void;
+}
+
+function ImportSuccessModal({ count, duplicateCount = 0, invalidCount = 0, onClose }: ImportSuccessModalProps) {
   return (
     <Overlay>
       <div className="bg-white rounded-2xl shadow-2xl p-15 w-2xl text-center relative">
@@ -12,6 +19,22 @@ function ImportSuccessModal({ count, onClose }: { count: number; onClose: () => 
           </div>
           <h3 className="text-xl font-bold text-gray-900 mb-2">Contact(s) <br />Added Successfully.</h3>
           <p className="text-sm text-gray-500">Imported A Total Of {count.toLocaleString()} Contacts Into The System.</p>
+          {(duplicateCount > 0 || invalidCount > 0) && (
+            <div className="mt-4 flex gap-6 text-xs text-gray-600">
+              {duplicateCount > 0 && (
+                <span className="flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-yellow-500"></span>
+                  Duplicates skipped: {duplicateCount}
+                </span>
+              )}
+              {invalidCount > 0 && (
+                <span className="flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-red-500"></span>
+                  Invalid: {invalidCount}
+                </span>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </Overlay>

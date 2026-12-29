@@ -149,6 +149,7 @@ export interface AIScheduleForm {
 export interface ComposeForm {
   name: string;
   from: string;
+  replyTo: string;
   to: string;
   subject: string;
   preview: string;
@@ -189,6 +190,7 @@ export interface ConfirmForm {
   scheduleTime: string;
   clientCategoryIds: number[];
   isFromAIFlow?: boolean;
+  subject?: string;
 }
 
 // ─── Client & Folder Types ───────────────────────────────────────────────────

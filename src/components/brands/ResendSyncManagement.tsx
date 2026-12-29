@@ -6,14 +6,17 @@ import type { Category } from "../../types/domain";
 interface Props {
     brandId: number;
     disabled?: boolean;
+    brand?: any; // Brand object to access ai_goal field
 }
 
 export function ResendSyncManagement({
-    brandId: _brandId,
+    brandId,
     disabled = false,
+    brand,
 }: Props) {
     const [selectedCategories, setSelectedCategories] = useState<number[]>([]);
     const [deleting, setDeleting] = useState(false);
+    const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState<{
         type: "success" | "error";
         text: string;
@@ -21,6 +24,7 @@ export function ResendSyncManagement({
     const [categories, setCategories] = useState<Category[]>([]);
     const [syncedCategoryIds, setSyncedCategoryIds] = useState<number[]>([]);
     const [loading, setLoading] = useState(true);
+    const [skipAutoSelect, setSkipAutoSelect] = useState(false);
     const MAX_SYNCED_CATEGORIES = 3;
 
     useEffect(() => {
@@ -31,8 +35,12 @@ export function ResendSyncManagement({
                     broadcastService.getSyncedCategories(),
                 ]);
                 setCategories(cats);
+                
+                // Get actually synced categories from API only
                 const syncedIds = syncedData.synced_categories.map(cat => cat.client_cat_id);
                 setSyncedCategoryIds(syncedIds);
+                
+                console.log("[ResendSyncManagement] API synced IDs:", syncedIds);
             } catch (error) {
                 console.error("Failed to fetch data:", error);
                 setMessage({
@@ -44,15 +52,17 @@ export function ResendSyncManagement({
             }
         };
         void fetchData();
-    }, []);
+    }, [brandId, brand]);
 
     const handleDelete = async () => {
         if (selectedCategories.length === 0 || deleting) return;
 
         setDeleting(true);
         setMessage(null);
+        setSkipAutoSelect(true);
 
         try {
+            // Remove from actual email server (this works)
             const result =
                 await broadcastService.deleteClientCategoriesFromResend(
                     selectedCategories,
@@ -82,6 +92,39 @@ export function ResendSyncManagement({
         }
     };
 
+    const handleSave = async () => {
+        if (selectedCategories.length === 0 || saving) return;
+
+        setSaving(true);
+        setMessage(null);
+
+        try {
+            // Add to actual email server
+            await broadcastService.syncClientCategoriesToResend(selectedCategories, brandId);
+
+            // Refresh synced categories after successful save
+            const syncedData = await broadcastService.getSyncedCategories();
+            const syncedIds = syncedData.synced_categories.map(cat => cat.client_cat_id);
+            setSyncedCategoryIds(syncedIds);
+
+            setMessage({
+                type: "success",
+                text: `Successfully added ${selectedCategories.length} categories to Email Server`,
+            });
+            setSelectedCategories([]);
+        } catch (error: any) {
+            console.error("Failed to add categories to Email Server:", error);
+
+            const errorMessage = error?.response?.data?.message || error?.message || "Failed to add categories to Email Server. Please try again.";
+            setMessage({
+                type: "error",
+                text: errorMessage,
+            });
+        } finally {
+            setSaving(false);
+        }
+    };
+
     const toggleCategory = (id: number) => {
         setSelectedCategories((prev) =>
             prev.includes(id)
@@ -92,8 +135,10 @@ export function ResendSyncManagement({
 
     // Auto-select categories that are already synced
     useEffect(() => {
-        setSelectedCategories(syncedCategoryIds);
-    }, [syncedCategoryIds]);
+        if (!skipAutoSelect) {
+            setSelectedCategories(syncedCategoryIds);
+        }
+    }, [syncedCategoryIds, skipAutoSelect]);
 
     if (loading) {
         return (
@@ -107,31 +152,45 @@ export function ResendSyncManagement({
 
     return (
         <div className="bg-white border border-gray-200 rounded-xl p-5">
-            <div className="mb-4 flex flex-col sm:flex-row sm:items-center">
+            <div className="mb-4 flex items-center justify-between">
                 <div>
                    <h3 className="text-sm font-semibold text-gray-900">
-                        Email Server Sync Management
+                        Email Server Sync
                     </h3>
                     <p className="text-xs text-gray-500 mt-1">
-                        Sync client categories to Email Server (Max {MAX_SYNCED_CATEGORIES} categories per plan)
-                    </p>
-                    <p className="text-xs text-gray-400 mt-0.5">
-                        Selected: {selectedCategories.length}/{MAX_SYNCED_CATEGORIES}
+                        Max {MAX_SYNCED_CATEGORIES} categories • Selected: {selectedCategories.length}
                     </p>
                 </div>
                 <button
-                    onClick={() => setSelectedCategories([])}
+                    onClick={() => {
+                        setSelectedCategories([]);
+                        setMessage({
+                            type: "success",
+                            text: "Selection cleared"
+                        });
+                    }}
                     disabled={
                         disabled || deleting || selectedCategories.length === 0
                     }
-                    className="w-full sm:w-auto sm:ml-auto py-2 px-4 rounded-lg border border-gray-300 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    className="py-2 px-4 rounded-lg border border-gray-300 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
-                    Clear Selection
+                    Clear
                 </button>
             </div>
 
             {/* Category Selection */}
             <div className="space-y-2 mb-4">
+                {(() => {
+                    console.log("[ResendSyncManagement] Rendering categories list:");
+                    console.log("[ResendSyncManagement] Total categories:", categories.length);
+                    console.log("[ResendSyncManagement] Synced category IDs:", syncedCategoryIds);
+                    console.log("[ResendSyncManagement] Categories with synced status:", categories.map(cat => ({
+                        id: cat.id,
+                        name: cat.name,
+                        isSynced: syncedCategoryIds.includes(cat.id)
+                    })));
+                    return null;
+                })()}
                 {categories.length === 0 ? (
                     <p className="text-sm text-gray-400 text-center py-4">
                         No categories available
@@ -169,11 +228,15 @@ export function ResendSyncManagement({
                                     )}
                                 </div>
                             </div>
-                            {syncedCategoryIds.includes(category.id) && (
-                                <span className="text-xs px-2 py-1 rounded-full bg-green-100 text-green-700">
-                                    Synced
-                                </span>
-                            )}
+                            {(() => {
+                                const isSynced = syncedCategoryIds.includes(category.id);
+                                console.log(`[ResendSyncManagement] Category "${category.name}" (ID: ${category.id}): synced=${isSynced}`);
+                                return isSynced ? (
+                                    <span className="text-xs px-2 py-1 rounded-full bg-green-100 text-green-700">
+                                        Synced
+                                    </span>
+                                ) : null;
+                            })()}
                         </label>
                     ))
                 )}
@@ -203,20 +266,19 @@ export function ResendSyncManagement({
                 >
                     {deleting
                         ? "Removing..."
-                        : "Remove from Email Sending Server"}
+                        : "Remove"}
                 </button>
-                {/* <button
+                <button
                     onClick={handleSave}
                     disabled={
-                        disabled || deleting || selectedCategories.length === 0
+                        disabled || saving || selectedCategories.length === 0
                     }
                     className="flex-1 py-2 px-4 rounded-lg bg-blue-600 text-sm font-medium text-white hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                    {saving ? "Saving..." : "Save to Email Sending Server"}
-                </button> */}
+                    {saving ? "Adding..." : "Add"}
+                </button>
             </div>
 
-           
         </div>
     );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import {
   AlignLeft,
   AlignCenter,
@@ -6,7 +6,6 @@ import {
   List,
   ListOrdered,
   Link as LinkIcon,
-  Unlink,
   Eraser,
   Undo2,
   Redo2,
@@ -14,6 +13,7 @@ import {
   IndentDecrease,
   Italic as _unused,
   ChevronDown,
+  X,
 } from "lucide-react";
 import type { ComposerEditorHandle } from "./ComposerRichTextEditor";
 
@@ -25,6 +25,13 @@ type EditorWithLineHeight = ComposerEditorHandle & {
 };
 
 const LINE_HEIGHTS = ["1.2", "1.5", "1.8"];
+
+const PRESET_COLORS = [
+  { value: "#000000", label: "Black" },
+  { value: "#2563eb", label: "Blue" },
+  { value: "#dc2626", label: "Red" },
+  { value: "#ffffff", label: "White" },
+];
 
 const HEADING_OPTIONS: { value: number; label: string }[] = [
   { value: 0, label: "H1" },
@@ -67,7 +74,7 @@ function Btn({
       onMouseDown={preventBlur}
       onClick={onClick}
       title={title}
-      className={`flex h-9 min-w-9 shrink-0 items-center justify-center rounded-md px-1 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent ${
+      className={`flex h-8 min-w-8 items-center justify-center rounded-md px-1 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent ${
         active ? activeClass : idleClass
       }`}
     >
@@ -106,10 +113,6 @@ export function ComposerToolbar({
   activeEditor: ComposerEditorHandle | null;
   disabled?: boolean;
 }) {
-  const [linkDialogOpen, setLinkDialogOpen] = useState(false);
-  const [linkText, setLinkText] = useState("");
-  const [linkUrl, setLinkUrl] = useState("");
-  const [linkError, setLinkError] = useState("");
   const editor = activeEditor as EditorWithLineHeight | null;
   const isDisabled = disabled || !activeEditor;
   const linkActive = activeEditor?.isLinkActive() ?? false;
@@ -126,80 +129,22 @@ export function ComposerToolbar({
     editor.setLineHeight(next);
   };
 
-  const openLinkDialog = () => {
-    if (!activeEditor) return;
-    const details = activeEditor.getLinkDetails();
-    setLinkText(details.text);
-    setLinkUrl(details.url);
-    setLinkError("");
-    setLinkDialogOpen(true);
-  };
-
-  const closeLinkDialog = () => {
-    setLinkDialogOpen(false);
-    setLinkError("");
-  };
-
-  const saveLink = () => {
-    const text = linkText.trim();
-    const enteredUrl = linkUrl.trim();
-    if (!text || !enteredUrl) {
-      setLinkError("Enter both link text and a URL.");
-      return;
-    }
-
-    const url = /^[a-z][a-z\d+.-]*:/i.test(enteredUrl)
-      ? enteredUrl
-      : `https://${enteredUrl}`;
-    let parsedUrl: URL;
-    try {
-      parsedUrl = new URL(url);
-    } catch {
-      setLinkError("Enter a valid URL.");
-      return;
-    }
-    if (!["http:", "https:", "mailto:", "tel:"].includes(parsedUrl.protocol)) {
-      setLinkError("Use an http, https, mailto, or tel URL.");
-      return;
-    }
-
-    activeEditor?.setLink(url, text);
-    closeLinkDialog();
-  };
-
-  useEffect(() => {
-    if (!linkDialogOpen) return;
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setLinkDialogOpen(false);
-        setLinkError("");
-      }
-    };
-    window.addEventListener("keydown", handleEscape);
-    return () => window.removeEventListener("keydown", handleEscape);
-  }, [linkDialogOpen]);
-
-  const QUICK_COLORS = [
-  { name: "Black", hex: "#000000" },
-  { name: "Blue", hex: "#2f6fdc" },
-  { name: "Red", hex: "#ef4444" },
-  ] as const;
-  
   return (
     <div className={`rounded-2xl bg-white pb-4 pt-4 px-0 ${isDisabled ? "opacity-60" : ""}`}>
       <p className="mb-3 text-[15px] font-normal text-slate-400">Formatting</p>
 
-      <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
+      {/* Row 1 */}
+      <div className="flex items-center flex-wrap">
         <Btn disabled={isDisabled} onClick={() => activeEditor?.undo()} title="Undo" idleClass="text-slate-500">
-          <Undo2 className="h-5 w-5" strokeWidth={1.75} />
+          <Undo2 className="h-4 w-4" strokeWidth={1.75} />
         </Btn>
         <Btn disabled={isDisabled} onClick={() => activeEditor?.redo()} title="Redo" idleClass="text-slate-500">
-          <Redo2 className="h-5 w-5" strokeWidth={1.75} />
+          <Redo2 className="h-4 w-4" strokeWidth={1.75} />
         </Btn>
         <Divider />
 
         {/* Heading: shows H with subscript level */}
-        <div className="relative flex h-9 w-7 shrink-0 items-center justify-between rounded-md text-slate-800 hover:bg-slate-100">
+        <div className="relative flex h-8 w-5 shrink-0 items-center justify-between rounded-md  text-slate-800 hover:bg-slate-100">
           <span className="text-[13px] leading-none">
             {headingLevel === 0 ? (
               "H"
@@ -209,7 +154,7 @@ export function ComposerToolbar({
               </>
             )}
           </span>
-          <ChevronDown className="h-3 w-3 shrink-0 text-slate-500" strokeWidth={1.75} />
+          <ChevronDown className="h-3 w-3 text-slate-500" strokeWidth={1.75} />
           <select
             disabled={isDisabled}
             value={headingLevel}
@@ -258,28 +203,26 @@ export function ComposerToolbar({
         <Divider />
 
         {/* Text color: locked while inside a link */}
-        <div className="flex shrink-0 items-center gap-1">
-            {QUICK_COLORS.map(({ name, hex }) => (
-              <button
-                key={name}
-                type="button"
-                disabled={isDisabled || linkActive}
-                onMouseDown={preventBlur}
-                onClick={() => activeEditor?.setColor(hex)}
-                title={
-                  linkActive
-                    ? "Links are always blue and can't be recolored"
-                    : `Text color: ${name}`
-                }
-                style={{ backgroundColor: hex }}
-                className="h-4 w-4 cursor-pointer rounded-sm border border-slate-300/60 transition-transform hover:scale-110 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:scale-100"
-              />
-            ))}
+        <div className="flex items-center gap-1">
+          {PRESET_COLORS.map((color) => (
+            <button
+              key={color.value}
+              type="button"
+              disabled={isDisabled || linkActive}
+              onMouseDown={preventBlur}
+              onClick={() => activeEditor?.setColor(color.value)}
+              title={color.label}
+              className={`h-4 w-4 cursor-pointer rounded-sm border-0 bg-transparent disabled:cursor-not-allowed disabled:opacity-40 ${
+                isDisabled || linkActive ? "" : "hover:scale-110 transition-transform"
+              }`}
+              style={{ backgroundColor: color.value, border: color.value === "#ffffff" ? "1px solid #e2e8f0" : "none" }}
+            />
+          ))}
           <label
             className={`flex h-8 items-center gap-0.5 rounded-md px-1 hover:bg-slate-100 ${
               isDisabled || linkActive ? "opacity-40" : ""
             }`}
-            title={linkActive ? "Links are always blue and can't be recolored" : "Text color"}
+            title={linkActive ? "Links are always blue and can't be recolored" : "Custom color"}
           >
             <input
               type="color"
@@ -292,36 +235,48 @@ export function ComposerToolbar({
             <ChevronDown className="h-3 w-3 text-slate-500" strokeWidth={1.75} />
           </label>
         </div>
+      </div>
 
+      {/* Row 2 (spread across the width, no horizontal rule between rows) */}
+      <div className="mt-3 flex items-center gap-1 flex-wrap justify-between">
         <Btn
-          disabled={isDisabled}
-          active={linkActive}
-          activeClass="bg-blue-100"
-          title="Create or edit link"
-          onClick={openLinkDialog}
+          disabled={isDisabled || linkActive}
+          title="Insert link"
+          onClick={() => {
+            if (!activeEditor) return;
+            const url = window.prompt("Link URL");
+            if (!url) return;
+            let absoluteUrl = url.trim();
+            if (absoluteUrl && !absoluteUrl.startsWith("http://") && !absoluteUrl.startsWith("https://")) {
+              absoluteUrl = `https://${absoluteUrl}`;
+            }
+            activeEditor.setLink(absoluteUrl);
+          }}
         >
-          <LinkIcon className="h-5 w-5" strokeWidth={1.75} />
+          <LinkIcon className="h-4.5 w-4.5" strokeWidth={1.75} />
         </Btn>
         <Btn
           disabled={isDisabled || !linkActive}
           title="Remove link"
           onClick={() => activeEditor?.unsetLink()}
-          idleClass="text-slate-500"
         >
-          <Unlink className="h-5 w-5" strokeWidth={1.75} />
+          <div className="relative">
+            <LinkIcon className="h-4.5 w-4.5" strokeWidth={1.75} />
+            <X className="absolute -top-1 -right-1 h-3 w-3 bg-red-500 text-white rounded-full" strokeWidth={2.5} />
+          </div>
         </Btn>
         <Btn disabled={isDisabled} onClick={() => activeEditor?.clearFormatting()} title="Clear formatting">
-          <Eraser className="h-5 w-5" strokeWidth={1.75} />
+          <Eraser className="h-4.5 w-4.5" strokeWidth={1.75} />
         </Btn>
 
         <Btn disabled={isDisabled} onClick={() => activeEditor?.setAlign("left")} active={activeEditor?.isActive({ textAlign: "left" })} title="Align left">
-          <AlignLeft className="h-5 w-5" strokeWidth={1.75} />
+          <AlignLeft className="h-4.5 w-4.5" strokeWidth={1.75} />
         </Btn>
         <Btn disabled={isDisabled} onClick={() => activeEditor?.setAlign("center")} active={activeEditor?.isActive({ textAlign: "center" })} title="Align center">
-          <AlignCenter className="h-5 w-5" strokeWidth={1.75} />
+          <AlignCenter className="h-4.5 w-4.5" strokeWidth={1.75} />
         </Btn>
         <Btn disabled={isDisabled} onClick={() => activeEditor?.setAlign("right")} active={activeEditor?.isActive({ textAlign: "right" })} title="Align right">
-          <AlignRight className="h-5 w-5" strokeWidth={1.75} />
+          <AlignRight className="h-4.5 w-4.5" strokeWidth={1.75} />
         </Btn>
 
         <Btn disabled={isDisabled} onClick={cycleLineHeight} title="Line spacing">
@@ -331,77 +286,18 @@ export function ComposerToolbar({
         <Divider tall />
 
         <Btn disabled={isDisabled} onClick={() => activeEditor?.toggleBulletList()} active={activeEditor?.isActive("bulletList")} title="Bullet list">
-          <List className="h-5 w-5" strokeWidth={1.75} />
+          <List className="h-4.5 w-4.5" strokeWidth={1.75} />
         </Btn>
         <Btn disabled={isDisabled} onClick={() => activeEditor?.toggleOrderedList()} active={activeEditor?.isActive("orderedList")} title="Numbered list">
-          <ListOrdered className="h-5 w-5" strokeWidth={1.75} />
+          <ListOrdered className="h-4.5 w-4.5" strokeWidth={1.75} />
         </Btn>
         <Btn disabled={isDisabled} onClick={() => activeEditor?.outdent()} title="Decrease indent">
-          <IndentDecrease className="h-5 w-5" strokeWidth={1.75} />
+          <IndentDecrease className="h-4.5 w-4.5" strokeWidth={1.75} />
         </Btn>
         <Btn disabled={isDisabled} onClick={() => activeEditor?.indent()} title="Increase indent">
-          <IndentIncrease className="h-5 w-5" strokeWidth={1.75} />
+          <IndentIncrease className="h-4.5 w-4.5" strokeWidth={1.75} />
         </Btn>
       </div>
-
-      {linkDialogOpen && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4" onMouseDown={(event) => {
-          if (event.target === event.currentTarget) closeLinkDialog();
-        }}>
-          <form
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="composer-link-dialog-title"
-            onSubmit={(event) => {
-              event.preventDefault();
-              saveLink();
-            }}
-            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
-          >
-            <h2 id="composer-link-dialog-title" className="mb-5 text-lg font-semibold text-slate-900">
-              {linkUrl ? "Edit link" : "Create link"}
-            </h2>
-            <label className="mb-4 block text-sm font-medium text-slate-700">
-              Text
-              <input
-                autoFocus
-                type="text"
-                value={linkText}
-                onChange={(event) => setLinkText(event.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
-                placeholder="Text to display"
-              />
-            </label>
-            <label className="mb-4 block text-sm font-medium text-slate-700">
-              Absolute URL
-              <input
-                type="text"
-                inputMode="url"
-                value={linkUrl}
-                onChange={(event) => setLinkUrl(event.target.value)}
-                className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100"
-                placeholder="https://example.com"
-              />
-            </label>
-            {linkError && <p role="alert" className="mb-4 text-sm text-red-600">{linkError}</p>}
-            <div className="flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={closeLinkDialog}
-                className="rounded-lg px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
-              >
-                {linkUrl ? "Save link" : "Create link"}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
     </div>
   );
 }

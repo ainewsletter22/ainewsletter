@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, useRef } from "react";
+import { useLocation } from "react-router-dom";
 import ClientDetailView from "../../components/ClientDetailView";
 import FolderTable from "../../components/FolderTable";
 import AddFolderModal from "../../components/modal/AddFolderModal";
@@ -8,7 +9,9 @@ import ImportStepFile from "../../components/modal/ImportStepFile";
 import ImportStepPaste from "../../components/modal/ImportStepPaste";
 import ImportStepReview from "../../components/modal/ImportStepReview";
 import ImportSuccessModal from "../../components/modal/ImportSuccessModal";
+import { ImportProgressModal } from "../../components/modal/ImportProgressModal";
 import DashboardHeader from "../../components/Dashboardheader";
+import ClientDetailModal from "../../components/modal/ClientDetailModal";
 import { clientService } from "../../services/clientService";
 import type {
     ClientUpdatePayload,
@@ -19,6 +22,7 @@ import type {
 import { buildClientPayloads } from "../../utils/importParser";
 import { useToast } from "../../components/modal/ToastNotification";
 import ConfirmModal from "../../components/modal/ConfirmModal";
+import { useImportStore } from "../../store/useImportStore";
 
 interface Folder {
     id: number;
@@ -48,6 +52,7 @@ function mapSavedClient(c: SavedClientRecord): ManagedClient {
 }
 
 export default function ManageClients() {
+    const location = useLocation();
     const [folders, setFolders] = useState<Folder[]>([]);
     const [clients, setClients] = useState<ManagedClient[]>([]);
     const [selectedFolder, setSelectedFolder] = useState<Folder | null>(null);
@@ -62,6 +67,10 @@ export default function ManageClients() {
     const [clientError, setClientError] = useState("");
     const [isImporting, setIsImporting] = useState(false);
     const [isLoadingFolders, setIsLoadingFolders] = useState(true);
+    const [selectedClientForModal, setSelectedClientForModal] = useState<any>(null);
+    const [showClientDetailModal, setShowClientDetailModal] = useState(false);
+    const [showImportProgress, setShowImportProgress] = useState(false);
+    const pendingClientIdRef = useRef<number | null>(null);
     const pendingRestoreId = useRef<string | null>(
         sessionStorage.getItem("selectedFolderId"),
     );
@@ -140,6 +149,92 @@ export default function ManageClients() {
         }, 0);
         return () => window.clearTimeout(timer);
     }, [fetchFolders]);
+
+    // Handle navigation from LatestClients
+    useEffect(() => {
+        const state = location.state as { selectedClientId?: number; categoryId?: number; showClientModal?: boolean; clientData?: any } | null;
+        console.log('[ManageClients] Navigation state:', state, 'folders loaded:', folders.length, 'isLoadingFolders:', isLoadingFolders);
+        
+        // Only proceed when folders are loaded
+        if (!isLoadingFolders && state?.selectedClientId) {
+            console.log('[ManageClients] Setting pending client ID:', state.selectedClientId);
+            pendingClientIdRef.current = state.selectedClientId;
+            
+            // If categoryId is provided, try to select that folder
+            if (state.categoryId) {
+                const folder = folders.find(f => f.id === state.categoryId);
+                console.log('[ManageClients] Found folder by categoryId:', folder);
+                if (folder) {
+                    setSelectedFolder(folder);
+                    // Use clientData directly from navigation state to open modal
+                    if (state.clientData) {
+                        setSelectedClientForModal(state.clientData);
+                        setShowClientDetailModal(true);
+                        pendingClientIdRef.current = null;
+                        console.log('[ManageClients] Opening modal with client data from navigation');
+                    }
+                } else {
+                    console.log('[ManageClients] Folder not found by categoryId, will search all folders for client');
+                    // Folder ID mismatch - backend data issue
+                    // Need to search all folders to find which one contains this client
+                    // Start with first folder and search sequentially
+                    if (folders.length > 0) {
+                        setSelectedFolder(folders[0]);
+                        sessionStorage.setItem('searchClientInFolders', state.selectedClientId.toString());
+                    }
+                }
+            }
+        }
+    }, [location.state, folders, isLoadingFolders]);
+
+    // Open client modal after clients are loaded
+    useEffect(() => {
+        const searchClientId = sessionStorage.getItem('searchClientInFolders');
+        console.log('[ManageClients] Checking for pending modal - pendingClientId:', pendingClientIdRef.current, 'clients length:', clients.length, 'searchClientId:', searchClientId);
+        
+        // If we're searching for a client across folders
+        if (searchClientId && clients.length > 0) {
+            const client = clients.find(c => c.id === parseInt(searchClientId));
+            console.log('[ManageClients] Found client in current folder:', client);
+            if (client) {
+                setSelectedClientForModal(client);
+                setShowClientDetailModal(true);
+                sessionStorage.removeItem('searchClientInFolders');
+                pendingClientIdRef.current = null;
+                console.log('[ManageClients] Opening client detail modal');
+                return;
+            }
+            // If not found in current folder, try next folder
+            const currentFolderIndex = folders.findIndex(f => f.id === selectedFolder?.id);
+            if (currentFolderIndex >= 0 && currentFolderIndex < folders.length - 1) {
+                console.log('[ManageClients] Client not found in current folder, trying next folder');
+                setSelectedFolder(folders[currentFolderIndex + 1]);
+            } else {
+                console.log('[ManageClients] Client not found in any folder, using client data from navigation');
+                sessionStorage.removeItem('searchClientInFolders');
+                // Fall back to using client data from navigation state if available
+                const state = location.state as { clientData?: any } | null;
+                if (state?.clientData) {
+                    setSelectedClientForModal(state.clientData);
+                    setShowClientDetailModal(true);
+                    pendingClientIdRef.current = null;
+                    console.log('[ManageClients] Opening client detail modal with navigation data');
+                }
+            }
+        }
+        
+        // Normal modal opening for folder-based navigation
+        if (pendingClientIdRef.current && clients.length > 0 && !searchClientId) {
+            const client = clients.find(c => c.id === pendingClientIdRef.current);
+            console.log('[ManageClients] Found client for modal:', client);
+            if (client) {
+                setSelectedClientForModal(client);
+                setShowClientDetailModal(true);
+                pendingClientIdRef.current = null;
+                console.log('[ManageClients] Opening client detail modal');
+            }
+        }
+    }, [clients, folders, selectedFolder, location.state]);
 
     useEffect(() => {
         if (!selectedFolder) return;
@@ -353,7 +448,9 @@ export default function ManageClients() {
         editedValues?: Record<number, Record<string, string>>,
     ) => {
         if (!selectedFolder) return;
-        setIsImporting(true);
+
+        const { startImport, updateProgress, updateCounts, setStatus, completeImport, setError } = useImportStore.getState();
+
         let clients = buildClientPayloads(
             rows,
             selectedFields as any,
@@ -385,14 +482,22 @@ export default function ManageClients() {
         }
 
         // Check for duplicate emails within the folder
+        setStatus('validating');
         const existingClients = await clientService.getSavedClients(selectedFolder.id);
         const existingEmails = new Set(
             existingClients.map((c) => (c.email || c.email_1 || "").trim().toLowerCase()),
         );
 
         const duplicates: string[] = [];
+        const invalidClients: string[] = [];
         const filteredClients = clients.filter((client) => {
             const email = (client.email || "").trim().toLowerCase();
+            // Check for invalid email
+            if (!email || !email.includes('@')) {
+                invalidClients.push(client.business_name || "Unknown");
+                return false;
+            }
+            // Check for duplicates
             if (email && existingEmails.has(email)) {
                 duplicates.push(email);
                 return false;
@@ -400,23 +505,54 @@ export default function ManageClients() {
             return true;
         });
 
+        // Update counts
+        updateCounts(duplicates.length, invalidClients.length, 0);
+
         if (duplicates.length > 0) {
-            setIsImporting(false);
             showToast(
                 `${duplicates.length} client(s) skipped due to duplicate emails in this folder: ${duplicates.slice(0, 5).join(", ")}${duplicates.length > 5 ? "..." : ""}`,
             );
-            if (filteredClients.length === 0) return;
+            if (filteredClients.length === 0) {
+                useImportStore.getState().resetImport();
+                setShowImportProgress(false);
+                return;
+            }
         }
+
+        if (invalidClients.length > 0) {
+            showToast(
+                `${invalidClients.length} client(s) skipped due to invalid email addresses`,
+            );
+        }
+
+        // Start import with progress tracking
+        startImport(filteredClients.length, selectedFolder.id);
+        setShowImportProgress(true);
+        setStatus('importing');
+
+        let backendDuplicates = 0;
+        let successCount = 0;
 
         try {
             await clientService.addClientsBatchManual(
                 filteredClients,
                 selectedFolder.id,
+                (processed) => {
+                    updateProgress(processed);
+                    updateCounts(duplicates.length + backendDuplicates, invalidClients.length, successCount);
+                },
+                (email) => {
+                    backendDuplicates++;
+                    updateCounts(duplicates.length + backendDuplicates, invalidClients.length, successCount);
+                },
+                () => {
+                    successCount++;
+                    updateCounts(duplicates.length + backendDuplicates, invalidClients.length, successCount);
+                },
             );
-            setIsImporting(false);
-            handleImportSuccess(filteredClients.length);
+            completeImport(successCount);
+            handleImportSuccess(successCount);
         } catch (error) {
-            setIsImporting(false);
             const axiosError = error as
                 | { response?: { data?: { message?: string; error?: string } } }
                 | undefined;
@@ -427,6 +563,7 @@ export default function ManageClients() {
                 "Failed to import contacts",
                 axiosError?.response?.data || error,
             );
+            setError(serverMessage || "Failed to import contacts");
             showToast(
                 `Failed to import contacts: ${serverMessage || "Please check your data and try again."} `, "error"
             );
@@ -586,8 +723,22 @@ export default function ManageClients() {
             {importFlow === "success" && (
                 <ImportSuccessModal
                     count={importCount}
+                    duplicateCount={useImportStore.getState().duplicateCount}
+                    invalidCount={useImportStore.getState().invalidCount}
                     onClose={() => {
                         setImportFlow("idle");
+                        setIsImporting(false);
+                        useImportStore.getState().resetImport();
+                    }}
+                />
+            )}
+            {showImportProgress && (
+                <ImportProgressModal
+                    onClose={() => setShowImportProgress(false)}
+                    closeImportFlow={() => {
+                        setImportFlow("idle");
+                        setImportSource(null);
+                        setImportData(null);
                         setIsImporting(false);
                     }}
                 />
@@ -602,6 +753,15 @@ export default function ManageClients() {
                 setPendingAction(null);
             }}
             onCancel={() => setPendingAction(null)}
+            />
+
+            <ClientDetailModal
+                isOpen={showClientDetailModal}
+                onClose={() => {
+                    setShowClientDetailModal(false);
+                    setSelectedClientForModal(null);
+                }}
+                client={selectedClientForModal}
             />
         </>
     );

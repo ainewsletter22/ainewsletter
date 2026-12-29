@@ -109,4 +109,15 @@ export const broadcastService = {
     });
     return response.data.data;
   },
+
+  /**
+   * Send a test email for a draft
+   * POST /broadcast/test-send
+   */
+  async sendTestEmail(draftId: number, testEmail: string): Promise<any> {
+    const response = await apiClient.post('/broadcast/test-send', {
+      draft_id: draftId,
+    });
+    return response.data.data;
+  },
 };

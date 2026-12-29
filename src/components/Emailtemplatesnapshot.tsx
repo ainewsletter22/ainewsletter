@@ -101,13 +101,20 @@ export function EmailTemplateSnapshot({ templateId, blocks, html, attachmentCoun
     // Same fallback EmailPreviewPane uses for the blank template: no fixed
     // arrangement to preserve, so the raw HTML body is the whole story.
     return (
-      <div
-        className={`px-6 py-6 text-[15px] leading-relaxed text-gray-800 ${RICH_TEXT_DISPLAY_CLASS}`}
-        style={{ fontFamily: "Arial, Helvetica, sans-serif", whiteSpace: "pre-wrap" }}
-        dangerouslySetInnerHTML={{
-          __html: `<style>img{display:inline-block;vertical-align:middle;border-radius:8px;cursor:pointer;margin:0 4px;}</style>` + (normalizeRichTextContent(html) || '<p style="color:#9CA3AF;">This email is empty.</p>') + footerHtml,
-        }}
-      />
+      <>
+        <div
+          className={`px-6 py-6 text-[15px] leading-relaxed text-gray-800 ${RICH_TEXT_DISPLAY_CLASS}`}
+          style={{ fontFamily: "Arial, Helvetica, sans-serif", whiteSpace: "pre-wrap" }}
+          dangerouslySetInnerHTML={{
+            __html: `<style>img{display:inline-block;vertical-align:middle;border-radius:8px;cursor:pointer;margin:0 4px;}</style>` + (normalizeRichTextContent(html) || '<p style="color:#9CA3AF;">This email is empty.</p>'),
+          }}
+        />
+        {footerHtml && (
+          <div className="px-6 pb-6">
+            <div dangerouslySetInnerHTML={{ __html: footerHtml }} />
+          </div>
+        )}
+      </>
     );
   }
 

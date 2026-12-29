@@ -251,29 +251,33 @@ export default function BrandsPage() {
 
     const normalizeFooter = (b: any): FooterSettings => {
         const footerBlock = b.footer ?? {};
-        const footerAddress =
-            b.footer_address ?? footerBlock.footer_address ?? "";
-        const addressLines =
-            typeof footerAddress === "string"
-                ? footerAddress
-                      .split(/\n/)
-                      .map((line) => line.trim())
-                      .filter(Boolean)
-                : [];
-
+        
+        // Parse footer_address from backend into separate fields
+        const footerAddress = b.footer_address ?? "";
+        const addressLines = typeof footerAddress === "string"
+            ? footerAddress.split(/\n/).map((line) => line.trim())
+            : [];
+        
+        // Prioritize the new footer object fields over old backend fields
         return {
             unsubscribeText:
-                b.unsuscribe_information ??
                 footerBlock.unsubscribeText ??
                 footerBlock.unsuscribe_information ??
-                undefined,
+                b.unsuscribe_information ??
+                "",
             companyName:
                 footerBlock.companyName ??
                 b.company_name ??
                 addressLines[0] ??
                 undefined,
-            address: footerBlock.address ?? addressLines[1] ?? undefined,
-            cityStateZip: footerBlock.cityStateZip ?? addressLines[2] ?? undefined,
+            address:
+                footerBlock.address ??
+                addressLines[1] ??
+                undefined,
+            cityStateZip:
+                footerBlock.cityStateZip ??
+                addressLines[2] ??
+                undefined,
             removeBadge:
                 footerBlock.removeBadge ?? b.newsletter_badge === false, // Hide badge only if newsletter_badge is explicitly false
         };
@@ -553,12 +557,15 @@ export default function BrandsPage() {
     const handleSaveIdentity = async (values: BrandFormValues) => {
         if (!activeBrand) return;
         setSavingSection("identity");
+        console.log("[BrandsPage] Saving brand identity:", values);
+        console.log("[BrandsPage] replyToEmail being saved:", values.replyToEmail);
         try {
             await brandService.updateBrandIdentity(activeBrand.id, values);
             await refreshActive(activeBrand.id);
             showToast("Brand updated successfully!");
         } catch (error) {
-            showToast("Failed to update brand.", "error");
+            const errorMessage = getApiErrorMessage(error, "Failed to update brand.");
+            showToast(errorMessage, "error");
             console.error("Failed to save brand", error);
         } finally {
             setSavingSection(null);
@@ -660,6 +667,7 @@ export default function BrandsPage() {
                                     onSave={handleSaveIdentity}
                                     saving={savingSection === "identity"}
                                     domains={activeBrand.domains}
+                                    isEdit={true}
                                 />
                             </div>
 
@@ -1077,15 +1085,14 @@ export default function BrandsPage() {
                                                     // Map UI FooterSettings to API payload
                                                     const payload = {
                                                         unsuscribe_information:
-                                                            footer.unsubscribeText, // Note: typo in API (unsuscribe not unsubscribe)
+                                                            footer.unsubscribeText || "", // Note: typo in API (unsuscribe not unsubscribe)
                                                         newsletter_badge:
                                                             !footer.removeBadge, // Inverted: API uses newsletter_badge (show), UI uses removeBadge (hide)
                                                         footer_address: [
-                                                            footer.companyName,
-                                                            footer.address,
-                                                            footer.cityStateZip,
+                                                            footer.companyName || "",
+                                                            footer.address || "",
+                                                            footer.cityStateZip || "",
                                                         ]
-                                                            .filter(Boolean)
                                                             .join("\n"),
                                                     };
                                                     console.log("[BrandsPage] Saving footer settings payload:", payload);
@@ -1177,6 +1184,7 @@ export default function BrandsPage() {
                                     >
                                         <ResendSyncSection
                                             brandId={activeBrand.id}
+                                            brand={activeBrand}
                                         />
                                     </Accordion>
                                 </AccordionGroup>

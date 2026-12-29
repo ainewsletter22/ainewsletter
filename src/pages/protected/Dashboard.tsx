@@ -110,8 +110,14 @@ export default function Dashboard() {
 
       <GoalModal 
         isOpen={showGoal && !showOnboarding} // Ensure they don't overlap
-        onClose={() => setShowGoal(false)}
-        onDashboard={() => setShowGoal(false)}
+        onClose={() => {
+          sessionStorage.setItem("ingage_session_goal_set", "true");
+          setShowGoal(false);
+        }}
+        onDashboard={() => {
+          sessionStorage.setItem("ingage_session_goal_set", "true");
+          setShowGoal(false);
+        }}
         onContinue={(goal, path) =>{ handleGoalComplete(Array.isArray(goal) ? goal.map(Number) : [Number(goal)]);
           path? navigate(path) : setShowGoal(false) ;}
         }

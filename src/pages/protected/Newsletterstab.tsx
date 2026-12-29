@@ -6,6 +6,7 @@ import copyIcon from "../../assets/copyIcon.svg";
 import { campaignService } from "../../services/campaignService";
 import { broadcastService } from "../../services/broadcastService";
 import {ChevronLeft, ChevronRight} from "lucide-react"
+import ConfirmModal from "../../components/modal/ConfirmModal"
 
 const STATUS_STYLES: Record<NewsletterStatus, string> = {
   Complete: "text-[#3A7D44] bg-[rgba(58,125,68,38%)]",
@@ -42,6 +43,7 @@ export function NewslettersTab({ onSendNew, onViewReport, onPreview, onDuplicate
   const [selected, setSelected] = useState<number[]>([]);
   const [loading, setLoading] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
+  const [deleteConfirm, setDeleteConfirm] = useState<{ id: number; name: string } | null>(null);
   const itemsPerPage = 10;
 
   useEffect(() => {
@@ -132,9 +134,14 @@ export function NewslettersTab({ onSendNew, onViewReport, onPreview, onDuplicate
         await campaignService.deleteCampaign(id);
       }
       setNewsletters(prev => prev.filter(n => n.id !== id));
+      setDeleteConfirm(null);
     } catch (error) {
       console.error("Failed to delete newsletter:", error);
     }
+  };
+
+  const handleDeleteClick = (id: number, name: string) => {
+    setDeleteConfirm({ id, name });
   };
 
   return (
@@ -267,7 +274,7 @@ export function NewslettersTab({ onSendNew, onViewReport, onPreview, onDuplicate
                         </svg>
                       </button>
                       <button
-                        onClick={() => deleteNewsletter(n.id)}
+                        onClick={() => handleDeleteClick(n.id, n.title || "Newsletter")}
                         className="p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-500 transition-colors"
                         title="Delete"
                       >
@@ -311,7 +318,7 @@ export function NewslettersTab({ onSendNew, onViewReport, onPreview, onDuplicate
                   className={`px-3 py-1.5 text-sm border rounded-lg ${
                     currentPage === page
                       ? "bg-blue-600 text-white border-blue-600"
-                      : "border-gray-300 hover:bg-gray-50 cursor-pointer hover:bg-gray-200 transition-colors"
+                      : "border-gray-300 hover:bg-gray-200 cursor-pointer transition-colors"
                   }`}
                 >
                   {page}
@@ -331,6 +338,18 @@ export function NewslettersTab({ onSendNew, onViewReport, onPreview, onDuplicate
 
       {/* Upgrade banner */}
       <UpgradeBanner />
+
+      {/* Delete confirmation modal */}
+      {deleteConfirm && (
+        <ConfirmModal
+          isOpen={!!deleteConfirm}
+          title="Delete Newsletter?"
+          message={`Are you sure you want to delete "${deleteConfirm.name}"? This action cannot be undone and the newsletter will be permanently deleted.`}
+          confirmLabel="Delete"
+          onCancel={() => setDeleteConfirm(null)}
+          onConfirm={() => deleteNewsletter(deleteConfirm.id)}
+        />
+      )}
     </div>
   );
 }

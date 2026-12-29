@@ -68,6 +68,15 @@ function AddFolderModal({
                 <div className="flex justify-center gap-3">
                     <button
                         type="button"
+                        onClick={onClose}
+                        disabled={isLoading}
+                        className="border border-gray-300 text-gray-700 text-sm font-semibold px-5 py-2.5 rounded-lg hover:bg-gray-50 disabled:opacity-50 transition-colors"
+                    >
+                        Close
+                    </button>
+
+                    <button
+                        type="button"
                         onClick={handleSubmit}
                         disabled={!name.trim() || isLoading}
                         className="flex items-center gap-2 bg-[#337DD3] hover:bg-[#075ec3] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-semibold px-5 py-2.5 rounded-lg transition-colors"
@@ -103,15 +112,6 @@ function AddFolderModal({
                                 {isEditing ? "Save Changes" : "Add New Group"}
                             </>
                         )}
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        disabled={isLoading}
-                        className="border border-gray-300 text-gray-700 text-sm font-semibold px-5 py-2.5 rounded-lg hover:bg-gray-50 disabled:opacity-50 transition-colors"
-                    >
-                        Close
                     </button>
                 </div>
             </div>

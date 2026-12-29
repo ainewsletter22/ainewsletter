@@ -5,6 +5,7 @@ import viewIcon from "../../assets/viewableIcon.svg";
 import deleteIcon from "../../assets/trashIcon.svg";
 import type { Brand } from "../../types/Types";
 import { MAX_BRANDS } from "../../types/Mockdata";
+import { getBrandInitials } from "../../utils/brandHelpers";
 
 interface Props {
     brands: Brand[];
@@ -130,7 +131,9 @@ function BrandsTable({ brands, onView, onEdit, onDelete, onCreate }: Props) {
                                                         alt=""
                                                     />
                                                 ) : (
-                                                    "🏳️"
+                                                    <span className="text-xs font-semibold text-blue-600">
+                                                        {getBrandInitials(name)}
+                                                    </span>
                                                 )}
                                             </span>
                                             {name}

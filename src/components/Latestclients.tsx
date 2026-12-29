@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { clientService } from "../services/clientService";
+import { useNavigate } from "react-router-dom";
 
 // Types
 interface ApiClient {
@@ -9,6 +10,7 @@ interface ApiClient {
     phone: string;
     website: string;
     createdAt: string;
+    client_cat_id?: number;
 }
 
 interface Client {
@@ -18,21 +20,46 @@ interface Client {
     phone: string;
     website: string;
     createdAt: string;
+    categoryId?: number;
 }
 // ClientRow
-function ClientRow({ client }: { client: Client }) {
-    console.log(client);
+function ClientRow({ client, onClientClick }: { client: Client; onClientClick: (client: Client) => void }) {
+    const handlePhoneClick = () => {
+        // Open native dialer with phone options
+        window.open(`tel:${client.phone}`, '_self');
+    };
+
     return (
         <tr className="border-b border-gray-50 hover:bg-gray-50 transition-colors">
             <td className="py-3 px-4 text-xs text-gray-800">
-                {client.businessName}
+                <button
+                    onClick={() => onClientClick(client)}
+                    className="text-gray-800 hover:text-blue-500 cursor-pointer text-left"
+                >
+                    {client.businessName}
+                </button>
             </td>
-            <td className="py-3 px-4 text-xs text-blue-500">{client.email}</td>
-            <td className="py-3 px-4 text-xs text-gray-700">{client.phone}</td>
+            <td className="py-3 px-4 text-xs">
+                <button
+                    onClick={() => onClientClick(client)}
+                    className="text-gray-800 hover:text-blue-500 cursor-pointer text-left"
+                >
+                    {client.email}
+                </button>
+            </td>
+            <td className="py-3 px-4 text-xs text-gray-700">
+                <button
+                    onClick={handlePhoneClick}
+                    className="text-gray-700 hover:text-blue-500 cursor-pointer"
+                    title="Call options"
+                >
+                    {client.phone}
+                </button>
+            </td>
             <td className="py-3 px-4 text-xs">
                 {client.website ? (
                     <a
-                        href={client.website}
+                        href={client.website.startsWith('http') ? client.website : `https://${client.website}`}
                         target="_blank"
                         rel="noreferrer"
                         className="text-red-500 hover:underline font-medium"
@@ -49,6 +76,7 @@ function ClientRow({ client }: { client: Client }) {
 
 // LatestClients
 export default function LatestClients() {
+    const navigate = useNavigate();
     const [clients, setClients] = useState<Client[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -59,9 +87,10 @@ export default function LatestClients() {
                 const data: ApiClient[] = await clientService.getLatestClients();
 
                 const formattedClients: Client[] = data.map(
-                    ({ business_name, ...client }) => ({
+                    ({ business_name, client_cat_id, ...client }) => ({
                         ...client,
                         businessName: business_name,
+                        categoryId: client_cat_id,
                     }),
                 );
 
@@ -136,7 +165,31 @@ export default function LatestClients() {
                             </tr>
                         ) : (
                             clients.map((client) => (
-                                <ClientRow key={client.id} client={client} />
+                                <ClientRow
+                                    key={client.id}
+                                    client={client}
+                                    onClientClick={(c) => {
+                                        // Navigate to ManageClients with the category selected and client data
+                                        if (c.categoryId) {
+                                            navigate('/manage-clients', {
+                                                state: {
+                                                    selectedClientId: c.id,
+                                                    categoryId: c.categoryId,
+                                                    showClientModal: true,
+                                                    clientData: c
+                                                }
+                                            });
+                                        } else {
+                                            navigate('/manage-clients', {
+                                                state: {
+                                                    selectedClientId: c.id,
+                                                    showClientModal: true,
+                                                    clientData: c
+                                                }
+                                            });
+                                        }
+                                    }}
+                                />
                             ))
                         )}
                     </tbody>

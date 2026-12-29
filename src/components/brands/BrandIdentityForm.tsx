@@ -9,6 +9,7 @@ interface Props {
     saving?: boolean;
     saveLabel?: string;
     domains?: BrandDomain[];
+    isEdit?: boolean;
 }
 
 function BrandIdentityForm({
@@ -18,6 +19,7 @@ function BrandIdentityForm({
     saving,
     saveLabel = "Save Changes",
     domains = [],
+    isEdit = false,
 }: Props) {
     const [values, setValues] = useState<BrandFormValues>(initial);
     const [preview, setPreview] = useState<string | undefined>(
@@ -114,44 +116,63 @@ function BrandIdentityForm({
             placeholder="Optional: API key for resend service"
           />
         </div> */}
-                <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Brand logo{" "}
-                        <span className="text-gray-400 font-normal">
-                            (32 x 32 pixel, jpeg, jpg, gif or png format)
-                        </span>
-                    </label>
-                    <input
-                        ref={fileRef}
-                        type="file"
-                        accept="image/png,image/jpeg,image/gif"
-                        className="hidden"
-                        onChange={handleFile}
-                    />
-                    <button
-                        type="button"
-                        onClick={() => fileRef.current?.click()}
-                        className="flex items-center gap-2 border border-gray-300 rounded-lg px-4 py-2.5 text-sm text-gray-600 hover:bg-gray-50 cursor-pointer"
-                    >
-                        Choose file
-                    </button>
-                </div>
-                <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Preview
-                    </label>
-                    <div className="w-16 h-16 rounded-lg border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden">
-                        {preview ? (
+                {!isEdit && (
+                    <>
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                                Brand logo{" "}
+                                <span className="text-gray-400 font-normal">
+                                    (32 x 32 pixel, jpeg, jpg, gif or png format)
+                                </span>
+                            </label>
+                            <input
+                                ref={fileRef}
+                                type="file"
+                                accept="image/png,image/jpeg,image/gif"
+                                className="hidden"
+                                onChange={handleFile}
+                            />
+                            <button
+                                type="button"
+                                onClick={() => fileRef.current?.click()}
+                                className="flex items-center gap-2 border border-gray-300 rounded-lg px-4 py-2.5 text-sm text-gray-600 hover:bg-gray-50 cursor-pointer"
+                            >
+                                Choose file
+                            </button>
+                        </div>
+                        <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">
+                                Preview
+                            </label>
+                            <div className="w-16 h-16 rounded-lg border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden">
+                                {preview ? (
+                                    <img
+                                        src={preview}
+                                        alt="Brand logo preview"
+                                        className="w-full h-full object-cover"
+                                    />
+                                ) : (
+                                    <span className="text-gray-300 text-2xl">🖼</span>
+                                )}
+                            </div>
+                        </div>
+                    </>
+                )}
+                {isEdit && preview && (
+                    <div className="col-span-2">
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                            Current logo
+                        </label>
+                        <div className="w-16 h-16 rounded-lg border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden">
                             <img
                                 src={preview}
-                                alt="Brand logo preview"
+                                alt="Brand logo"
                                 className="w-full h-full object-cover"
                             />
-                        ) : (
-                            <span className="text-gray-300 text-2xl">🖼</span>
-                        )}
+                        </div>
+                        <p className="text-xs text-gray-400 mt-2">Logo cannot be changed after brand creation</p>
                     </div>
-                </div>
+                )}
             </div>
 
             <div className="flex gap-3 mt-8 ">

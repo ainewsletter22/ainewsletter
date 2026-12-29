@@ -103,7 +103,7 @@ function AgentConfigStep({
       </div>
 
       <div className="flex gap-3 mt-8">
-        <Btn variant="outline" onClick={onBack}><span>✕</span> Back</Btn>
+        <Btn variant="outline" onClick={onBack}><span>←</span> Back</Btn>
         <Btn onClick={onContinue} disabled={!form.agent || !form.senderName}>Continue <span>→</span></Btn>
       </div>
     </ModalCard>
@@ -242,7 +242,7 @@ function ContentStep({
       </div>
 
       <div className="flex gap-3 mt-8">
-        <Btn variant="outline" onClick={onBack}><span>✕</span> Back</Btn>
+        <Btn variant="outline" onClick={onBack}><span>←</span> Back</Btn>
         <Btn onClick={onContinue}>Continue <span>→</span></Btn>
       </div>
     </ModalCard>
@@ -414,7 +414,7 @@ function ScheduleStep({
       </div>
 
       <div className="flex gap-3 mt-8">
-        <Btn variant="outline" onClick={onBack}><span>✕</span> Back</Btn>
+        <Btn variant="outline" onClick={onBack}><span>←</span> Back</Btn>
         <Btn
           onClick={onGenerate}
           disabled={!form.startDate || !form.startTime || !form.stopDate || !form.stopTime || !scheduleValidation.isValid}
@@ -429,10 +429,10 @@ function ScheduleStep({
 
 // ─── Loading Screen ───────────────────────────────────────────────────────────
 
-function LoadingStep() {
+function LoadingStep({ onCancel }: { onCancel: () => void }) {
   return (
     <ModalCard className="max-w-xl p-8 min-h-80 flex flex-col items-center justify-center">
-      <button className="absolute top-4 right-4 text-gray-400 text-xl w-8 h-8 flex items-center justify-center rounded-lg hover:bg-gray-100">✕</button>
+      <button onClick={onCancel} className="absolute top-4 right-4 text-gray-400 text-xl w-8 h-8 flex items-center justify-center rounded-lg hover:bg-gray-100">✕</button>
       <h2 className="text-2xl font-bold text-gray-900 self-start mb-1">Let Ai do the work</h2>
       <p className="text-sm text-gray-500 self-start mb-12">Smart Agents that can create an advanced newsletter campaign.</p>
       <div className="flex flex-col items-center gap-4">
@@ -745,7 +745,10 @@ export function AIAgentFlow({ onClose, onDone, brandId: propBrandId, domainId: p
       }
 
       const resultPayload = (generatedResult ?? response ?? {}) as Record<string, unknown>;
-      const nextSubject = typeof resultPayload.headline === 'string' ? resultPayload.headline : (typeof response?.subject === 'string' ? response.subject : subject);
+      // Only use AI-generated subject if regenerateSubject is true, otherwise use user's first headline
+      const nextSubject = scheduleForm.regenerateSubject
+        ? (typeof resultPayload.headline === 'string' ? resultPayload.headline : (typeof response?.subject === 'string' ? response.subject : subject))
+        : (contentForm.headlines[0]?.name || contentForm.currentHeadline || subject);
       const nextBody = typeof resultPayload.html_body === 'string' ? resultPayload.html_body : (typeof response?.body === 'string' ? response.body : body);
       const nextPreview = typeof resultPayload.preview === 'string' ? resultPayload.preview : (typeof response?.preview === 'string' ? response.preview : preview);
 
@@ -780,6 +783,7 @@ export function AIAgentFlow({ onClose, onDone, brandId: propBrandId, domainId: p
           ...resultPayload,
           start_date: start_date_combined,
           start_time: scheduleForm.startTime,
+          headlines: contentForm.headlines.map(h => h.name), // Pass user's headlines to editor
         },
         draftId: createdDraft.id,
       });
@@ -824,7 +828,7 @@ export function AIAgentFlow({ onClose, onDone, brandId: propBrandId, domainId: p
           durations={lookupOptions.durations}
         />
       )}
-      {step === "loading" && <LoadingStep />}
+      {step === "loading" && <LoadingStep onCancel={onClose} />}
     </SkyOverlay>
   );
 }

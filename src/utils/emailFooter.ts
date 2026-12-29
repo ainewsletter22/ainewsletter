@@ -11,6 +11,10 @@ export function generateEmailFooter(
 ): string {
   const { unsubscribeText, companyName, address, cityStateZip, removeBadge } = footerSettings;
 
+  console.log("[generateEmailFooter] Input footerSettings:", footerSettings);
+  console.log("[generateEmailFooter] unsubscribeText length:", unsubscribeText?.length);
+  console.log("[generateEmailFooter] unsubscribeText content:", unsubscribeText);
+
   // Determine the unsubscribe link based on send type
   const unsubscribeLink = sendType === "campaign"
     ? "{{unsubscribe_url}}"
@@ -25,11 +29,11 @@ export function generateEmailFooter(
   // Generate AI badge HTML
   const aiBadgeHtml = !removeBadge && logoUrl
     ? `
-    <div style="margin-top: 16px; text-align: center;">
-      <span style="display: inline-block; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: #2563eb; background: transparent; padding: 4px 12px; border-radius: 9999px; border: 1px solid #3b82f6;">
+    <div style="margin-top: 12px; text-align: center;">
+      <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: #2563eb; background: transparent; padding: 4px 12px; border-radius: 9999px; border: 1px solid #3b82f6;">
         Powered by
-        <span style="display: inline-block; vertical-align: middle; width: 16px; height: 16px; border-radius: 4px; color: white; font-size: 9px; font-weight: bold; line-height: 16px; text-align: center;">
-          <img src="${logoUrl}" alt="" style="width: 100%; height: 100%; display: block; " />
+        <span style="display: inline-block; width: 16px; margin-right: 7px; height: 16px; border-radius: 4px;">
+          <img src="${logoUrl}" alt="" style="width: 100%; height: 100%; object-fit: cover;" />
         </span>
         <span style="color: black;">Ai Newsletter</span>
       </span>
@@ -39,12 +43,12 @@ export function generateEmailFooter(
 
   // Generate the complete footer HTML
   const footerHtml = `
-    <div style="border-radius: 16px; background-color: #eff6ff; padding: 16px; margin-top: 32px;">
-      <div style="border-top: 1px solid #dbeafe; margin: 12px 0;"></div>
-      <div style="text-align: center; font-size: 12px; color: #374151; line-height: 1.5; white-space: pre-line;">
+    <div style="border-radius: 16px; background-color: #eff6ff; padding: 12px 16px; margin-top: 16px;">
+      <div style="border-top: 1px solid #dbeafe; margin: 8px 0;"></div>
+      <div style="text-align: center; font-size: 12px; color: #374151; line-height: 1.4; white-space: pre-wrap; word-wrap: break-word;">
         ${unsubscribeTextWithLink}
       </div>
-      <div style="text-align: center; font-size: 12px; color: #374151; line-height: 1.5; margin-top: 12px;">
+      <div style="text-align: center; font-size: 12px; color: #374151; line-height: 1.4; margin-top: 8px;">
         ${companyName}<br />
         ${address}<br />
         ${cityStateZip}

@@ -4,6 +4,7 @@ import searchIcon from "../../assets/searchIconBAW.svg";
 import { draftService } from "../../services/draftService";
 import { EmailTemplateSnapshot } from "../../components/Emailtemplatesnapshot";
 import { parseAttachmentCount, restoreDraftLayout } from "../../utils/Draftlayout";
+import ConfirmModal from "../../components/modal/ConfirmModal";
 
 interface Props {
   onSelectDraft: (d: EmailDraft) => void;
@@ -70,7 +71,7 @@ function DraftPreviewThumbnail({ draft }: { draft: EmailDraft }) {
 function DraftCard({ draft, onOpen, onDelete }: {
   draft: EmailDraft;
   onOpen: () => void;
-  onDelete: () => void;
+  onDelete: (id: number, name: string) => void;
 }) {
   const [hover, setHover] = useState(false);
 
@@ -110,7 +111,7 @@ function DraftCard({ draft, onOpen, onDelete }: {
               </div>
               <span className="text-xs font-medium text-gray-700">Open</span>
             </button>
-            <button onClick={(e) => { e.stopPropagation(); onDelete(); }} className="flex flex-col items-center gap-1">
+            <button onClick={(e) => { e.stopPropagation(); onDelete(draft.id, title); }} className="flex flex-col items-center gap-1">
               <div className="w-10 h-10 rounded-full bg-white shadow-md flex items-center justify-center">
                 <svg className="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -136,6 +137,7 @@ export const DraftsTab = forwardRef<DraftsTabRef, Props>(({ onSelectDraft, brand
   const [drafts, setDrafts] = useState<EmailDraft[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState<{ id: number; name: string } | null>(null);
 
   const fetchDrafts = async () => {
     if (!brandId) return;
@@ -173,10 +175,16 @@ export const DraftsTab = forwardRef<DraftsTabRef, Props>(({ onSelectDraft, brand
 
   const filtered = drafts.filter(d => d.title.toLowerCase().includes(search.toLowerCase()));
 
-  const handleDelete = async (draftId: number) => {
+  const handleDeleteClick = (draftId: number, draftName: string) => {
+    setDeleteConfirm({ id: draftId, name: draftName });
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!deleteConfirm) return;
     try {
-      await draftService.deleteDraft(draftId);
-      setDrafts(prev => prev.filter(x => x.id !== draftId));
+      await draftService.deleteDraft(deleteConfirm.id);
+      setDrafts(prev => prev.filter(x => x.id !== deleteConfirm.id));
+      setDeleteConfirm(null);
     } catch (error) {
       console.error('Failed to delete draft:', error);
     }
@@ -220,10 +228,22 @@ export const DraftsTab = forwardRef<DraftsTabRef, Props>(({ onSelectDraft, brand
               key={d.id}
               draft={d}
               onOpen={() => onSelectDraft(d)}
-              onDelete={() => handleDelete(d.id)}
+              onDelete={handleDeleteClick}
             />
           ))}
         </div>
+      )}
+
+      {/* Delete confirmation modal */}
+      {deleteConfirm && (
+        <ConfirmModal
+          isOpen={!!deleteConfirm}
+          title="Delete Draft?"
+          message={`Are you sure you want to delete "${deleteConfirm.name}"? This action cannot be undone and the draft will be permanently deleted.`}
+          confirmLabel="Delete"
+          onCancel={() => setDeleteConfirm(null)}
+          onConfirm={handleDeleteConfirm}
+        />
       )}
     </div>
   );
