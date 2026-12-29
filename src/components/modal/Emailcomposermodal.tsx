@@ -3328,7 +3328,7 @@ export function EmailComposerModal({ onClose, prefilled, templateId, brand, draf
   const [nameFromManuallySet, setNameFromManuallySet] = useState(false);
   const [brandName, setBrandName] = useState(brand?.fromName || "");
   const [brandFromEmail, setBrandFromEmail] = useState(brand?.fromEmail || "");
-  const [brandReplyEmail, setBrandReplyEmail] = useState(brand?.replyToEmail || "");
+  const [_brandReplyEmail, setBrandReplyEmail] = useState(brand?.replyToEmail || "");
 
   useEffect(() => {
     // Only clear templateOverride if we're not loading from a draft
@@ -3448,7 +3448,6 @@ export function EmailComposerModal({ onClose, prefilled, templateId, brand, draf
         setBrandName(nextName || "Your Brand");
         setBrandFromEmail(nextFromEmail);
         setBrandReplyEmail(nextReplyEmail);
-        const savebrandReplyEmail = brandReplyEmail
 
         // Update compose state with brand information
         // Name: only update if not manually set and current value is empty or default
