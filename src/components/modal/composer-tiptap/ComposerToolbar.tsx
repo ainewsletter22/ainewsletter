@@ -250,7 +250,8 @@ export function ComposerToolbar({
             if (absoluteUrl && !absoluteUrl.startsWith("http://") && !absoluteUrl.startsWith("https://")) {
               absoluteUrl = `https://${absoluteUrl}`;
             }
-            activeEditor.setLink(absoluteUrl);
+            const text = window.prompt("Link text", absoluteUrl) || absoluteUrl;
+            activeEditor.setLink(absoluteUrl, text);
           }}
         >
           <LinkIcon className="h-4.5 w-4.5" strokeWidth={1.75} />
