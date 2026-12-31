@@ -36,6 +36,7 @@ export interface BrandSettingsPayload {
   schedule_time?: string;
   unsuscribe_information?: string;
   footer_address?: string;
+  categories_to_sync?: number[];
 }
 
 /**
@@ -264,67 +265,31 @@ export const brandService = {
   },
 
   /**
-   * Calculate total emails sent for a brand by summing campaign and broadcast recipients
-   * This overrides the backend's current_used_email_limits value
+   * Update synced category IDs using the backend's categories_to_sync field
+   */
+  async updateSyncedCategories(brandId: number, categoryIds: number[]): Promise<Brand> {
+    const payload = { categories_to_sync: categoryIds };
+    console.log('[brandService] updateSyncedCategories payload:', payload);
+    const response = await apiClient.patch(`/brand/update-one/${brandId}`, payload);
+    console.log('[brandService] updateSyncedCategories response:', response.data.data);
+    return response.data.data;
+  },
+
+  /**
+   * Calculate total emails used by summing campaign and broadcast recipients
    */
   async calculateEmailsUsed(brandId: number): Promise<number> {
     try {
-      const [campaigns, broadcasts] = await Promise.all([
-        campaignService.getBrandCampaigns(brandId),
-        broadcastService.getBrandBroadcasts(brandId),
-      ]);
-
-      const campaignTotal = campaigns.reduce((sum, c) => sum + (c.total_recipients || 0), 0);
-      const broadcastTotal = broadcasts.reduce((sum, b) => sum + (b.total_recipients || 0), 0);
-
+      const campaigns = await campaignService.getBrandCampaigns(brandId);
+      const broadcasts = await broadcastService.getBrandBroadcasts(brandId);
+      
+      const campaignTotal = campaigns.reduce((sum: number, c: any) => sum + (c.total_recipients || 0), 0);
+      const broadcastTotal = broadcasts.reduce((sum: number, b: any) => sum + (b.total_recipients || 0), 0);
+      
       return campaignTotal + broadcastTotal;
     } catch (error) {
-      console.error('[brandService] Failed to calculate emails used:', error);
+      console.error('Failed to calculate emails used:', error);
       return 0;
     }
-  },
-
-  /**
-   * Parse synced category IDs from resend_api_key field (stored as JSON array with prefix)
-   * Returns empty array if not valid JSON or field is the actual API key
-   */
-  getSyncedCategoryIds(brand: any): number[] {
-    const value = (brand as any).resend_api_key || brand.resendApiKey || "";
-    console.log('[brandService] getSyncedCategoryIds - raw value:', value);
-    
-    // Check if it's the actual API key (starts with "re_")
-    if (value.startsWith("re_")) {
-      console.log('[brandService] getSyncedCategoryIds - detected actual API key, returning empty');
-      return [];
-    }
-
-    // Check for our SYNC: prefix
-    if (!value.startsWith("SYNC:")) {
-      console.log('[brandService] getSyncedCategoryIds - no SYNC: prefix, returning empty');
-      return [];
-    }
-
-    try {
-      const jsonPart = value.replace("SYNC:", "");
-      const parsed = JSON.parse(jsonPart);
-      if (Array.isArray(parsed) && parsed.every((id) => typeof id === "number")) {
-        console.log('[brandService] getSyncedCategoryIds - parsed synced IDs:', parsed);
-        return parsed;
-      }
-    } catch (error) {
-      console.log('[brandService] getSyncedCategoryIds - JSON parse error:', error);
-    }
-    return [];
-  },
-
-  /**
-   * Store synced category IDs in resend_api_key field as JSON with prefix
-   * Returns the payload to update the brand
-   */
-  setSyncedCategoryIds(categoryIds: number[]): { resend_api_key: string } {
-    if (categoryIds.length === 0) {
-      return { resend_api_key: "SYNC:NO_CATEGORIES" };
-    }
-    return { resend_api_key: `SYNC:${JSON.stringify(categoryIds)}` };
   },
 };

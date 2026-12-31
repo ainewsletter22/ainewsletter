@@ -7,6 +7,7 @@ interface ImportProgress {
   total: number;
   processed: number;
   folderId: number | null;
+  backendJobId: number | null;
   status: 'idle' | 'validating' | 'importing' | 'completed' | 'error' | 'cancelled';
   error: string | null;
   showSuccessModal: boolean;
@@ -17,8 +18,8 @@ interface ImportProgress {
 }
 
 interface ImportStore extends ImportProgress {
-  startImport: (total: number, folderId: number) => void;
-  updateProgress: (processed: number) => void;
+  startImport: (total: number, folderId: number, backendJobId?: number) => void;
+  updateProgress: (processed: number, percent?: number) => void;
   updateCounts: (duplicates: number, invalid: number, success: number) => void;
   setBackground: (isBackground: boolean) => void;
   setStatus: (status: ImportProgress['status']) => void;
@@ -27,6 +28,7 @@ interface ImportStore extends ImportProgress {
   cancelImport: () => void;
   resetImport: () => void;
   dismissSuccessModal: () => void;
+  setBackendJobId: (jobId: number | null) => void;
 }
 
 export const useImportStore = create<ImportStore>((set) => ({
@@ -36,6 +38,7 @@ export const useImportStore = create<ImportStore>((set) => ({
   total: 0,
   processed: 0,
   folderId: null,
+  backendJobId: null,
   status: 'idle',
   error: null,
   showSuccessModal: false,
@@ -44,7 +47,7 @@ export const useImportStore = create<ImportStore>((set) => ({
   invalidCount: 0,
   successCount: 0,
 
-  startImport: (total, folderId) =>
+  startImport: (total, folderId, backendJobId) =>
     set({
       isImporting: true,
       isBackground: false,
@@ -52,6 +55,7 @@ export const useImportStore = create<ImportStore>((set) => ({
       total,
       processed: 0,
       folderId,
+      backendJobId: backendJobId || null,
       status: 'validating',
       error: null,
       showSuccessModal: false,
@@ -61,9 +65,10 @@ export const useImportStore = create<ImportStore>((set) => ({
       successCount: 0,
     }),
 
-  updateProgress: (processed) =>
+  updateProgress: (processed, percent) =>
     set((state) => {
-      const progress = Math.round((processed / state.total) * 100);
+      // Use provided percent if available, otherwise calculate
+      const progress = percent !== undefined ? percent : Math.round((processed / state.total) * 100);
       return {
         processed,
         progress,
@@ -109,6 +114,7 @@ export const useImportStore = create<ImportStore>((set) => ({
       total: 0,
       processed: 0,
       folderId: null,
+      backendJobId: null,
       status: 'idle',
       error: null,
       showSuccessModal: false,
@@ -117,6 +123,8 @@ export const useImportStore = create<ImportStore>((set) => ({
       invalidCount: 0,
       successCount: 0,
     }),
+
+  setBackendJobId: (jobId) => set({ backendJobId: jobId }),
 
   dismissSuccessModal: () =>
     set({

@@ -23,12 +23,13 @@ import { ImportProgressBar } from './components/ImportProgressBar';
 import { ImportProgressModal } from './components/modal/ImportProgressModal';
 import { useImportStore } from './store/useImportStore';
 import ImportSuccessModal from './components/modal/ImportSuccessModal';
+import { clientService } from './services/clientService';
 
 function App() {
   const setInitialized = useAuthStore((s) => s.setInitialized);
   const isInitialized = useAuthStore((s) => s.isInitialized);
   const [showImportProgressModal, setShowImportProgressModal] = useState(false);
-  const { showSuccessModal, importedCount, duplicateCount, invalidCount, dismissSuccessModal } = useImportStore();
+  const { showSuccessModal, importedCount, duplicateCount, invalidCount, dismissSuccessModal, backendJobId, cancelImport } = useImportStore();
 
   useEffect(() => {
     const stored = loadPersistedAuth();
@@ -47,9 +48,17 @@ function App() {
       <ImportProgressBar
         variant="top"
         onShowModal={() => setShowImportProgressModal(true)}
-        onCancel={() => {
-          // Simple cancel - backend will handle cleanup
-          useImportStore.getState().cancelImport();
+        onCancel={async () => {
+          console.log('[App] Top progress bar cancel clicked, backendJobId:', backendJobId);
+          if (backendJobId) {
+            try {
+              console.log('[App] Calling cancelImport for job:', backendJobId);
+              await clientService.cancelImport(backendJobId);
+              cancelImport();
+            } catch (error) {
+              console.error('Error cancelling import:', error);
+            }
+          }
         }}
       />
       {showImportProgressModal && (

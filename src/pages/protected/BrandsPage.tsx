@@ -339,6 +339,7 @@ export default function BrandsPage() {
                 username: b.smtp?.username ?? "",
                 password: b.smtp?.password,
             },
+            categories_to_sync: b.categories_to_sync,
             privacy: {
                 trackOpens:
                     rawPrivacy.trackOpens ??
@@ -446,8 +447,8 @@ export default function BrandsPage() {
                             broadcastService.getBrandBroadcasts(brand.id),
                         ]);
                         const count = campaigns.length + broadcasts.length;
-                        const totalRecipients = campaigns.reduce((sum, c) => sum + (c.total_recipients || 0), 0) +
-                                                broadcasts.reduce((sum, b) => sum + (b.total_recipients || 0), 0);
+                        const totalRecipients = campaigns.reduce((sum: number, c: any) => sum + (c.total_recipients || 0), 0) +
+                                                broadcasts.reduce((sum: number, b: any) => sum + (b.total_recipients || 0), 0);
                         return { brandId: brand.id, count, totalRecipients };
                     } catch (error) {
                         console.error(`Failed to fetch emails for brand ${brand.id}:`, error);
@@ -458,16 +459,18 @@ export default function BrandsPage() {
 
             const enrichedBrands = data.map(normalizeBrand).map((brand) => {
                 const brandUsage = usageData.brands.find(b => b.brand_id === brand.id);
-                const emailCount = emailData.find(ec => ec.brandId === brand.id)?.count ?? 0;
-                const totalRecipients = emailData.find(ec => ec.brandId === brand.id)?.totalRecipients ?? 0;
+                const emailCount = emailData.find((ec: any) => ec.brandId === brand.id)?.count ?? 0;
+                const totalRecipients = emailData.find((ec: any) => ec.brandId === brand.id)?.totalRecipients ?? 0;
                 return {
                     ...brand,
                     contactLimit: brandUsage?.contact_limit,
+                    // Use backend data for contacts count
                     contactsUsed: brandUsage?.contact_limit === -1 ? 0 : usageData.usage.contacts,
                     contactLimitUnlimited: brandUsage?.contact_limit === -1,
                     sentNewslettersCount: emailCount,
                     sendingLimit: {
                         ...brand.sendingLimit,
+                        // Calculate emails used from campaigns/broadcasts
                         currentlyUsed: totalRecipients,
                     },
                 };

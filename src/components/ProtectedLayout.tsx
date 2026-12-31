@@ -26,8 +26,8 @@ export default function ProtectedLayout() {
         if (!cancelled) setHasPlan(!!u.plan_id); // null and 0 both mean no plan
       })
       .catch((err) => {
-        console.error("Failed to check user plan:", err);
-        setselectErrorMessage("Failed to check user plan")
+        // Silently fail - if the endpoint returns 400, assume user has a plan to avoid blocking the app
+        console.warn("Failed to check user plan (assuming user has plan):", err);
         if (!cancelled) setHasPlan(true); // fail open so the app isn't blocked
       });
 

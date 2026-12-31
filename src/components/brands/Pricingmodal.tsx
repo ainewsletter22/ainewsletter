@@ -186,6 +186,24 @@ export function PricingModal({ initialPlanType, onClose, onSelectPlan, brandId, 
     }
   }, [planType, marketingPlans.length]);
 
+  // Set initial tickIndex based on current plan
+  useEffect(() => {
+    if (planType === "marketing" && marketingPlans.length > 0) {
+      // Find current plan by tier ID or name
+      const currentPlan = marketingPlans.find(
+        (p) => p.id === currentPlanTierId || p.name === currentPlanTierName
+      );
+      
+      if (currentPlan && currentPlan.num_of_contact_limit !== -1) {
+        // Find the index of the current plan's contact limit in ticks
+        const currentIndex = ticks.indexOf(currentPlan.num_of_contact_limit);
+        if (currentIndex !== -1) {
+          setTickIndex(currentIndex);
+        }
+      }
+    }
+  }, [marketingPlans, currentPlanTierId, currentPlanTierName, planType, ticks]);
+
   // Get plan ID from the marketing plans data
   // plan_id: 1 = Transactional, 2 = Marketing
   // tier_id: The specific tier ID from the marketing plans API

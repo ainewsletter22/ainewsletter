@@ -84,7 +84,9 @@ export default function LatestClients() {
     useEffect(() => {
         async function fetchClients() {
             try {
+                console.log('[LatestClients] Fetching latest clients...');
                 const data: ApiClient[] = await clientService.getLatestClients();
+                console.log('[LatestClients] Received data:', data);
 
                 const formattedClients: Client[] = data.map(
                     ({ business_name, client_cat_id, ...client }) => ({
@@ -96,7 +98,7 @@ export default function LatestClients() {
 
                 setClients(formattedClients);
             } catch (err) {
-                console.error("Failed to fetch clients:", err);
+                console.error("[LatestClients] Failed to fetch clients:", err);
                 setError("Could not load clients.");
             } finally {
                 setLoading(false);

@@ -48,7 +48,10 @@ export function ImportProgressBar({ variant = 'modal', onShowModal, onCancel }: 
               )}
               {onCancel && (
                 <button
-                  onClick={onCancel}
+                  onClick={() => {
+                    console.log('[ImportProgressBar] Cancel button clicked');
+                    onCancel();
+                  }}
                   className="text-xs text-red-600 hover:text-red-700 font-medium"
                 >
                   Cancel

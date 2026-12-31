@@ -7,7 +7,7 @@ import type { Category } from "../../types/domain";
 interface Props {
     brandId: number;
     disabled?: boolean;
-    brand?: any; // Brand object to access ai_goal field
+    brand?: any; // Brand object to access categories_to_sync field
     onSyncComplete?: () => void; // Callback to refresh brand data after sync
 }
 
@@ -36,11 +36,13 @@ export function ResendSyncManagement({
                 const cats = await clientService.getCategories();
                 setCategories(cats);
                 
-                // Get synced category IDs from brand's resend_api_key field (stored as JSON)
+                // Get synced category IDs from brand's categories_to_sync field
                 if (brand) {
-                    const syncedIds = brandService.getSyncedCategoryIds(brand);
+                    const syncedIds = brand.categories_to_sync || [];
+                    console.log("[ResendSyncManagement] Brand object:", brand);
+                    console.log("[ResendSyncManagement] categories_to_sync from brand:", brand.categories_to_sync);
+                    console.log("[ResendSyncManagement] Local synced IDs from categories_to_sync:", syncedIds);
                     setSyncedCategoryIds(syncedIds);
-                    console.log("[ResendSyncManagement] Local synced IDs from brand field:", syncedIds);
                 }
             } catch (error) {
                 console.error("Failed to fetch data:", error);
@@ -70,6 +72,18 @@ export function ResendSyncManagement({
                 );
             console.log(result);
 
+            // Update local synced IDs by removing selected categories
+            const newSyncedIds = syncedCategoryIds.filter(id => !selectedCategories.includes(id));
+            setSyncedCategoryIds(newSyncedIds);
+
+            // Update brand's categories_to_sync field using backend API
+            await brandService.updateSyncedCategories(brandId, newSyncedIds);
+
+            // Refresh brand data to pick up the updated categories_to_sync
+            if (onSyncComplete) {
+                onSyncComplete();
+            }
+
             setMessage({
                 type: "success",
                 text: `Successfully removed synced data for ${selectedCategories.length} categories from Email Server`,
@@ -91,21 +105,27 @@ export function ResendSyncManagement({
     const handleSave = async () => {
         if (selectedCategories.length === 0 || saving) return;
 
+        // Check if total synced categories would exceed the limit
+        const newSyncedIds = [...new Set([...syncedCategoryIds, ...selectedCategories])];
+        if (newSyncedIds.length > MAX_SYNCED_CATEGORIES) {
+            setMessage({
+                type: "error",
+                text: `You can only sync up to ${MAX_SYNCED_CATEGORIES} categories at a time. Currently synced: ${syncedCategoryIds.length}. Please remove some categories first.`,
+            });
+            return;
+        }
+
         setSaving(true);
         setMessage(null);
 
         try {
-            // Update local synced IDs by adding selected categories
-            const newSyncedIds = [...new Set([...syncedCategoryIds, ...selectedCategories])];
+            // Update brand's categories_to_sync field using backend API
+            await brandService.updateSyncedCategories(brandId, newSyncedIds);
+
+            // Only update local state after backend success
             setSyncedCategoryIds(newSyncedIds);
 
-            // Update brand's resend_api_key field with new synced IDs (fake sync)
-            const payload = brandService.setSyncedCategoryIds(newSyncedIds);
-            console.log('[ResendSyncManagement] Updating brand with payload:', payload);
-            console.log('[ResendSyncManagement] Brand ID:', brandId);
-            await brandService.updateBrandIdentity(brandId, { resendApiKey: payload.resend_api_key });
-
-            // Refresh brand data to pick up the updated resend_api_key
+            // Refresh brand data to pick up the updated categories_to_sync
             if (onSyncComplete) {
                 onSyncComplete();
             }
@@ -118,7 +138,14 @@ export function ResendSyncManagement({
         } catch (error: any) {
             console.error("Failed to add categories to Email Server:", error);
 
-            const errorMessage = error?.response?.data?.message || error?.message || "Failed to add categories to Email Server. Please try again.";
+            let errorMessage = error?.response?.data?.message || error?.message || "Failed to add categories to Email Server. Please try again.";
+            
+            // Customize error message for category not found
+            if (errorMessage.includes("Some category ids were not found")) {
+                errorMessage = errorMessage.replace("Some category ids were not found", "Some category ids already synced were not found");
+                errorMessage += ". This may happen if a category was deleted or you've reached your maximum allowed syncable categories.";
+            }
+            
             setMessage({
                 type: "error",
                 text: errorMessage,
@@ -129,11 +156,23 @@ export function ResendSyncManagement({
     };
 
     const toggleCategory = (id: number) => {
-        setSelectedCategories((prev) =>
-            prev.includes(id)
-                ? prev.filter((catId) => catId !== id)
-                : [...prev, id],
-        );
+        setSelectedCategories((prev) => {
+            if (prev.includes(id)) {
+                // Deselecting is always allowed
+                return prev.filter((catId) => catId !== id);
+            } else {
+                // Check if adding would exceed the limit
+                const newSelection = [...prev, id];
+                if (newSelection.length > MAX_SYNCED_CATEGORIES) {
+                    setMessage({
+                        type: "error",
+                        text: `You can only sync up to ${MAX_SYNCED_CATEGORIES} categories at a time. Please remove some categories first.`,
+                    });
+                    return prev; // Don't add the category
+                }
+                return newSelection;
+            }
+        });
     };
 
     // Auto-select categories that are already synced

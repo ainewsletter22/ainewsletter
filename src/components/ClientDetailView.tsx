@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
-import type { ClientUpdatePayload } from "../types/domain";
 import type { Brand } from "../types/Types";
 import type { SendMethod } from "../types/Types";
+import type { EditClientPayload } from "./modal/EditClientModal";
 import clientBadge from "../assets/clientBadge.svg";
 import clientBadgeDark from "../assets/clientBadgeDark.svg";
 import emailBadge from "../assets/emailBadge.svg";
@@ -51,7 +51,6 @@ function ClientDetailView({
     folder,
     clients,
     onBack,
-    onAddClient,
     onImport,
     isImporting,
     onDeleteClient,
@@ -60,11 +59,10 @@ function ClientDetailView({
     folder: Folder;
     clients: Client[];
     onBack: () => void;
-    onAddClient: () => void;
     onImport: () => void;
     isImporting: boolean;
     onDeleteClient: (id: number) => void;
-    onUpdateClient: (id: number, edits: Partial<ClientUpdatePayload>) => void;
+    onUpdateClient: (id: number, payload: EditClientPayload) => Promise<void>;
 }) {
     const { isImporting: isGlobalImporting, folderId: importFolderId } = useImportStore();
     const isFolderImporting = isGlobalImporting && importFolderId === folder.id;

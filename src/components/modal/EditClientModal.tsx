@@ -12,7 +12,7 @@ interface Client {
     instagram?: string;
 }
 
-type EditClientPayload = {
+export type EditClientPayload = {
     business_name?: string;
     email?: string;
     phone?: string;

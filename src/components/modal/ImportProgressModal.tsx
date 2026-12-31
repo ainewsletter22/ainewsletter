@@ -1,6 +1,7 @@
 import { useImportStore } from '../../store/useImportStore';
 import { Btn } from '../Modalshells';
 import { ImportProgressBar } from '../ImportProgressBar';
+import { clientService } from '../../services/clientService';
 
 interface ImportProgressModalProps {
   onClose: () => void;
@@ -9,7 +10,7 @@ interface ImportProgressModalProps {
 }
 
 export function ImportProgressModal({ onClose, closeImportFlow, onCancel }: ImportProgressModalProps) {
-  const { status, setBackground, resetImport, cancelImport } = useImportStore();
+  const { status, setBackground, resetImport, cancelImport, backendJobId } = useImportStore();
 
   const handleClose = () => {
     if (status === 'importing' || status === 'validating') {
@@ -24,11 +25,24 @@ export function ImportProgressModal({ onClose, closeImportFlow, onCancel }: Impo
     }
   };
 
-  const handleCancel = () => {
-    // Use backend cancel if provided, otherwise use store cancel
-    if (onCancel) {
+  const handleCancel = async () => {
+    console.log('[ImportProgressModal] handleCancel called, backendJobId:', backendJobId);
+    // Call backend cancel API if we have a jobId
+    if (backendJobId) {
+      try {
+        console.log('[ImportProgressModal] Calling cancelImport for job:', backendJobId);
+        await clientService.cancelImport(backendJobId);
+        cancelImport();
+      } catch (error) {
+        console.error('Error cancelling import:', error);
+      }
+    } else if (onCancel) {
+      // Fallback to provided cancel handler
+      console.log('[ImportProgressModal] Using fallback onCancel handler');
       onCancel();
     } else {
+      // Fallback to store cancel
+      console.log('[ImportProgressModal] Using store cancelImport');
       cancelImport();
     }
     if (closeImportFlow) closeImportFlow();

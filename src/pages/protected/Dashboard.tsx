@@ -6,6 +6,7 @@ import RecentCampaigns from "../../components/Recentcampaigns";
 import StatsBar from "../../components/Statsbar";
 import { useAuthStore } from "../../store/useAuthStore";
 import { clientService } from "../../services/clientService";
+import { planUsageService } from "../../services/planUsageService";
 import OnboardingModal from "../../components/modal/Onboardingmodal";
 import GoalModal from "../../components/modal/Goalmodal";
 import type { OnboardingSelections } from "../../types/domain";
@@ -26,13 +27,10 @@ export default function Dashboard() {
     let isMounted = true;
     const fetchStats = async () => {
       try {
-        const categories = await clientService.getCategories();
-        const clientsCounts = await Promise.all(
-          categories.map(cat => clientService.getSavedClients(cat.id))
-        );
-        const totalClients = clientsCounts.reduce((sum, clients) => sum + clients.length, 0);
+        // Get contacts count from backend plan usage
+        const usageData = await planUsageService.getPlanUsage();
         const contacted = await clientService.getStats();
-        if (isMounted) setStats({ total: totalClients, contacted: contacted.contacted });
+        if (isMounted) setStats({ total: usageData.usage.contacts, contacted: contacted.contacted });
       } catch (error) {
         console.error("Failed to fetch dashboard stats", error);
       }

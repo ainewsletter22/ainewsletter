@@ -292,6 +292,8 @@ export interface Brand {
   unsuscribe_information?: string;
   footer_address?: string;
   newsletter_badge?: boolean;
+  // Synced client categories
+  categories_to_sync?: number[];
   // Plan usage data
   contactLimit?: number;
   contactsUsed?: number;

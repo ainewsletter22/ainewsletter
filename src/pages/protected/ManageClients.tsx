@@ -4,6 +4,7 @@ import ClientDetailView from "../../components/ClientDetailView";
 import FolderTable from "../../components/FolderTable";
 import AddFolderModal from "../../components/modal/AddFolderModal";
 import AddClientModal from "../../components/modal/AddClientModal";
+import type { EditClientPayload } from "../../components/modal/EditClientModal";
 import ImportStep1 from "../../components/modal/ImportStep1";
 import ImportStepFile from "../../components/modal/ImportStepFile";
 import ImportStepPaste from "../../components/modal/ImportStepPaste";
@@ -14,7 +15,6 @@ import DashboardHeader from "../../components/Dashboardheader";
 import ClientDetailModal from "../../components/modal/ClientDetailModal";
 import { clientService } from "../../services/clientService";
 import type {
-    ClientUpdatePayload,
     ManagedClient,
     ParsedImportData,
     SavedClientRecord,
@@ -94,9 +94,13 @@ export default function ManageClients() {
         setImportFilename(filename);
         setShowImportProgress(true);
 
+        // Store jobId in sessionStorage for persistence across reloads
+        sessionStorage.setItem('backendJobId', jobId.toString());
+        sessionStorage.setItem('importCategoryId', categoryId.toString());
+
         // Initialize import in store
         const { startImport } = useImportStore.getState();
-        startImport(0, categoryId); // Total will be updated from backend
+        startImport(0, categoryId, jobId); // Pass backendJobId
 
         // Start polling for progress
         const pollInterval = setInterval(async () => {
@@ -108,13 +112,15 @@ export default function ManageClients() {
 
                 // Update progress bar via store
                 const { updateProgress, updateCounts, completeImport, resetImport } = useImportStore.getState();
-                updateProgress(jobData.processed_rows);
+                updateProgress(jobData.processed_rows, jobData.percent);
                 updateCounts(jobData.skipped, jobData.failed, jobData.imported);
 
                 // Check if import is complete
                 if (jobData.status === 'completed' || jobData.status === 'cancelled' || !jobData.is_active) {
                     clearInterval(pollInterval);
                     setBackendJobId(null);
+                    sessionStorage.removeItem('backendJobId');
+                    sessionStorage.removeItem('importCategoryId');
 
                     if (jobData.status === 'cancelled') {
                         resetImport();
@@ -141,17 +147,90 @@ export default function ManageClients() {
 
     // Cancel backend import
     const handleCancelImport = async () => {
-        if (!backendJobId) return;
+        const jobId = backendJobId || useImportStore.getState().backendJobId;
+        if (!jobId) return;
 
         try {
-            await clientService.cancelImport(backendJobId);
+            await clientService.cancelImport(jobId);
             const { cancelImport } = useImportStore.getState();
             cancelImport();
+            setShowImportProgress(false);
+            sessionStorage.removeItem('backendJobId');
+            sessionStorage.removeItem('importCategoryId');
+            showToast('Import cancelled successfully');
         } catch (error) {
             console.error('Error cancelling import:', error);
             showToast('Failed to cancel import', 'error');
         }
     };
+
+    // Restore import progress from sessionStorage on component mount
+    useEffect(() => {
+        const storedJobId = sessionStorage.getItem('backendJobId');
+        const storedCategoryId = sessionStorage.getItem('importCategoryId');
+        
+        if (storedJobId && storedCategoryId) {
+            const jobId = parseInt(storedJobId, 10);
+            const categoryId = parseInt(storedCategoryId, 10);
+            
+            // Check if job is still active
+            clientService.getImportJob(jobId).then(response => {
+                const jobData = response.data;
+                if (jobData && jobData.is_active && jobData.status !== 'completed' && jobData.status !== 'cancelled') {
+                    // Job is still active, resume polling
+                    setBackendJobId(jobId);
+                    setShowImportProgress(true);
+                    const { startImport } = useImportStore.getState();
+                    startImport(0, categoryId, jobId);
+                    
+                    // Start polling
+                    const pollInterval = setInterval(async () => {
+                        try {
+                            const pollResponse = await clientService.getImportJob(jobId);
+                            const pollJobData = pollResponse.data;
+                            
+                            if (!pollJobData) return;
+                            
+                            const { updateProgress, updateCounts, completeImport, resetImport } = useImportStore.getState();
+                            updateProgress(pollJobData.processed_rows, pollJobData.percent);
+                            updateCounts(pollJobData.skipped, pollJobData.failed, pollJobData.imported);
+                            
+                            if (pollJobData.status === 'completed' || pollJobData.status === 'cancelled' || !pollJobData.is_active) {
+                                clearInterval(pollInterval);
+                                setBackendJobId(null);
+                                sessionStorage.removeItem('backendJobId');
+                                sessionStorage.removeItem('importCategoryId');
+                                
+                                if (pollJobData.status === 'cancelled') {
+                                    resetImport();
+                                    setShowImportProgress(false);
+                                    showToast('Import was cancelled and imported clients were reversed');
+                                } else {
+                                    completeImport(pollJobData.imported);
+                                    handleImportSuccess(pollJobData.imported);
+                                }
+                                
+                                fetchClients(categoryId);
+                            }
+                        } catch (error) {
+                            console.error('Error polling import progress:', error);
+                            clearInterval(pollInterval);
+                        }
+                    }, 1000);
+                    
+                    return () => clearInterval(pollInterval);
+                } else {
+                    // Job is complete or cancelled, clean up
+                    sessionStorage.removeItem('backendJobId');
+                    sessionStorage.removeItem('importCategoryId');
+                }
+            }).catch(error => {
+                console.error('Error checking import job status:', error);
+                sessionStorage.removeItem('backendJobId');
+                sessionStorage.removeItem('importCategoryId');
+            });
+        }
+    }, []);
 
 
     const fetchFolders = useCallback(async () => {
@@ -440,7 +519,7 @@ export default function ManageClients() {
 
     const handleUpdateClient = async (
         id: number,
-        payload: ClientUpdatePayload,
+        payload: EditClientPayload,
     ) => {
         try {
             await clientService.updateClient(id, payload);
@@ -676,7 +755,6 @@ export default function ManageClients() {
                     onBack={() => {
                         sessionStorage.removeItem("selectedFolderId");
                         setSelectedFolder(null);
-                        navigate('/dashboard');
                     }}
                     onAddClient={() => setShowAddClient(true)}
                     onImport={() => {
