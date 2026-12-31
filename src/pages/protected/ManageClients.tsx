@@ -756,7 +756,6 @@ export default function ManageClients() {
                         sessionStorage.removeItem("selectedFolderId");
                         setSelectedFolder(null);
                     }}
-                    onAddClient={() => setShowAddClient(true)}
                     onImport={() => {
                         setImportFlow("step1");
                         setIsImporting(true);
