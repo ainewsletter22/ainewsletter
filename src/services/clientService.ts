@@ -215,6 +215,12 @@ export const clientService = {
 
         return response.data.data;
     },
+
+    async getClientById(id: number | string) {
+        const response = await apiClient.get(`/clients/get-one/${id}`);
+        return response.data.data;
+    },
+
     async deleteClient(id: number | string) {
         return apiClient.delete(`/clients/delete/${id}`);
     },
@@ -351,5 +357,67 @@ export const clientService = {
     async getLatestEmails() {
         const response = await apiClient.get("/latest/emails");
         return response.data.data;
+    },
+
+    // Import clients from file
+    async importClients(file: File, clientCategoryId: number) {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('client_cat_id', String(clientCategoryId));
+        formData.append('import_status_id', '1');
+
+        const response = await apiClient.post('/clients/import', formData);
+        return response.data;
+    },
+
+    // Cancel an import job
+    async cancelImport(jobId: number) {
+        const response = await apiClient.get(`/clients/import/cancel/${jobId}`);
+        return response.data;
+    },
+
+    // Get active import job
+    async getActiveImport() {
+        const response = await apiClient.get('/clients/import/active');
+        return response.data;
+    },
+
+    // Get import job progress
+    async getImportJob(jobId: number) {
+        const response = await apiClient.get(`/clients/import-job/${jobId}`);
+        return response.data;
+    },
+
+    // Export import errors (failed/skipped clients)
+    async exportImportErrors(jobId: number, outcome?: 'failed' | 'skipped' | 'both', format: 'xlsx' | 'csv' = 'xlsx'): Promise<Blob> {
+        const params = new URLSearchParams();
+        if (outcome && outcome !== 'both') {
+            params.append('outcome', outcome);
+        }
+        params.append('format', format);
+
+        const response = await apiClient.get(`/clients/import/errors/export/${jobId}?${params.toString()}`, {
+            responseType: 'blob',
+        });
+        return response.data;
+    },
+
+    // Download import template
+    async downloadImportTemplate(format: 'xlsx' | 'csv' = 'xlsx'): Promise<Blob> {
+        const response = await apiClient.get(`/clients/import/template?format=${format}`, {
+            responseType: 'blob',
+        });
+        return response.data;
+    },
+
+    // Get import errors for a job
+    async getImportErrors(jobId: number, outcome?: 'failed' | 'skipped', page: number = 1, limit: number = 100) {
+        const params = new URLSearchParams();
+        if (outcome) params.append('outcome', outcome);
+        params.append('page', String(page));
+        params.append('limit', String(limit));
+
+        const response = await apiClient.get(`/clients/import/errors/${jobId}?${params.toString()}`);
+        return response.data;
     },
 };

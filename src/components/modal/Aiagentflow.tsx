@@ -481,20 +481,21 @@ export function AIAgentFlow({ onClose, onDone, brandId: propBrandId, domainId: p
         const brand = await brandService.getBrand(Number(brandId));
         if (!isMounted) return;
 
-        const resolvedBrandName = (
+        const resolvedSenderName = (
+          (brand as { from_name?: string } | undefined)?.from_name ??
           (brand as { brand_name?: string; name?: string } | undefined)?.brand_name ??
           (brand as { brand_name?: string; name?: string } | undefined)?.name ??
           ""
         ).trim();
 
-        if (resolvedBrandName) {
+        if (resolvedSenderName) {
           setAgentForm((current) => ({
             ...current,
-            senderName: current.senderName || resolvedBrandName,
+            senderName: current.senderName || resolvedSenderName,
           }));
         }
       } catch (error) {
-        console.error("Failed to load brand name for sender field:", error);
+        console.error("Failed to load brand sender name for sender field:", error);
       }
     };
 

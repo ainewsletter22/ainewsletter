@@ -74,7 +74,7 @@ function BrandsTable({ brands, onView, onEdit, onDelete, onCreate }: Props) {
                             </th>
                             {[
                                 "Brand Name",
-                                "Date Created",
+                                "Date",
                                 "Total Campaigns",
                                 "Sends via",
                                 "Sending limits",
@@ -95,16 +95,14 @@ function BrandsTable({ brands, onView, onEdit, onDelete, onCreate }: Props) {
                             const name = b.name ?? "(unnamed)";
                             const sentNewslettersCount = b.sentNewslettersCount ?? 0;
                             const sendsVia = b.sendsVia ?? "";
-                            const dateCreated = b.dateCreated ?? "";
+                            const dateCreated = b.dateCreated ? new Date(b.dateCreated).toLocaleDateString('en-GB') : "";
                             const sendingLimit = b.sendingLimit ?? {
                                 limitType: "Unlimited",
                                 emailsPerMonth: 0,
                                 currentlyUsed: 0,
                             };
                             console.log("sendingLimit", sendingLimit);
-                            const contactLimit = b.contactLimit ?? 0;
-                            const contactsUsed = b.contactsUsed ?? 0;
-                            const isUnlimited = b.contactLimitUnlimited ?? false;
+                            const isSendingUnlimited = sendingLimit.limitType === "Unlimited" || !sendingLimit.emailsPerMonth;
 
                             return (
                                 <tr
@@ -157,24 +155,24 @@ function BrandsTable({ brands, onView, onEdit, onDelete, onCreate }: Props) {
                                         {sendsVia}
                                     </td>
                                     <td className="px-4 py-3 text-sm">
-                                        {isUnlimited ? (
+                                        {isSendingUnlimited ? (
                                             <span className="text-blue-600 font-medium">
                                                 ∞ Unlimited
                                             </span>
                                         ) : (
                                             <span className="text-blue-600 font-medium">
-                                                {contactLimit.toLocaleString()}
+                                                {sendingLimit.emailsPerMonth?.toLocaleString() ?? 0}
                                             </span>
                                         )}
                                     </td>
                                     <td className="px-4 py-3 text-sm">
-                                        {isUnlimited ? (
+                                        {isSendingUnlimited ? (
                                             <span className="text-blue-600 font-medium">
                                                 ∞ Unlimited
                                             </span>
                                         ) : (
                                             <span className="text-blue-600 font-medium">
-                                                {contactsUsed.toLocaleString()}
+                                                {sendingLimit.currentlyUsed.toLocaleString()}
                                             </span>
                                         )}
                                     </td>

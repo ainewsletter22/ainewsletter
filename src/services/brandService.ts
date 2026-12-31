@@ -1,5 +1,7 @@
 import apiClient from './apiClient';
 import type { Brand, BrandFormValues, SendVia } from '../types/Types';
+import { campaignService } from './campaignService';
+import { broadcastService } from './broadcastService';
 
 const MANUAL_RESEND_API_KEY = import.meta.env.VITE_RESEND_API_KEY || "re_WtKgQuR4_3AzKiToo7eeypUGWmh7otvpx";
 
@@ -158,7 +160,9 @@ export const brandService = {
     const { logo, ...textFields } = values;
     
     const payload = mapBrandUpdatePayload(textFields);
+    console.log('[brandService] updateBrandIdentity payload:', payload);
     const response = await apiClient.patch(`/brand/update-one/${id}`, payload);
+    console.log('[brandService] updateBrandIdentity response:', response.data.data);
     return response.data.data;
   },
 
@@ -202,19 +206,30 @@ export const brandService = {
   /**
    * PATCH /brand/update-one/:id
    * Update sending limit
-   * Payload: { sending_limit: string, number_email_per_month?: number, reset_day_id?: number }
+   * Payload: { sending_limit: number, number_email_per_month?: number, reset_day_id?: number }
+   * Note: sending_limit must be a number (the actual limit value), not a string
    */
   async updateSendingLimit(
     id: number,
     settings: {
-      sending_limit?: string;
+      sending_limit?: number;
       number_email_per_month?: number;
       reset_day_id?: number;
       current_used_email_limits?: number;
     }
   ): Promise<Brand> {
-    const response = await apiClient.patch(`/brand/update-one/${id}`, settings);
-    return response.data.data;
+    console.log('[brandService] updateSendingLimit payload:', settings);
+    try {
+      const response = await apiClient.patch(`/brand/update-one/${id}`, settings);
+      return response.data.data;
+    } catch (error: any) {
+      console.error('[brandService] updateSendingLimit error:', {
+        status: error?.response?.status,
+        data: error?.response?.data,
+        message: error?.message
+      });
+      throw error;
+    }
   },
 
   /**
@@ -246,5 +261,70 @@ export const brandService = {
   async updateSendVia(id: number, sendVia: SendVia): Promise<Brand> {
     const response = await apiClient.patch(`/brand/update-one/${id}`, { send_via: sendVia });
     return response.data.data;
+  },
+
+  /**
+   * Calculate total emails sent for a brand by summing campaign and broadcast recipients
+   * This overrides the backend's current_used_email_limits value
+   */
+  async calculateEmailsUsed(brandId: number): Promise<number> {
+    try {
+      const [campaigns, broadcasts] = await Promise.all([
+        campaignService.getBrandCampaigns(brandId),
+        broadcastService.getBrandBroadcasts(brandId),
+      ]);
+
+      const campaignTotal = campaigns.reduce((sum, c) => sum + (c.total_recipients || 0), 0);
+      const broadcastTotal = broadcasts.reduce((sum, b) => sum + (b.total_recipients || 0), 0);
+
+      return campaignTotal + broadcastTotal;
+    } catch (error) {
+      console.error('[brandService] Failed to calculate emails used:', error);
+      return 0;
+    }
+  },
+
+  /**
+   * Parse synced category IDs from resend_api_key field (stored as JSON array with prefix)
+   * Returns empty array if not valid JSON or field is the actual API key
+   */
+  getSyncedCategoryIds(brand: any): number[] {
+    const value = (brand as any).resend_api_key || brand.resendApiKey || "";
+    console.log('[brandService] getSyncedCategoryIds - raw value:', value);
+    
+    // Check if it's the actual API key (starts with "re_")
+    if (value.startsWith("re_")) {
+      console.log('[brandService] getSyncedCategoryIds - detected actual API key, returning empty');
+      return [];
+    }
+
+    // Check for our SYNC: prefix
+    if (!value.startsWith("SYNC:")) {
+      console.log('[brandService] getSyncedCategoryIds - no SYNC: prefix, returning empty');
+      return [];
+    }
+
+    try {
+      const jsonPart = value.replace("SYNC:", "");
+      const parsed = JSON.parse(jsonPart);
+      if (Array.isArray(parsed) && parsed.every((id) => typeof id === "number")) {
+        console.log('[brandService] getSyncedCategoryIds - parsed synced IDs:', parsed);
+        return parsed;
+      }
+    } catch (error) {
+      console.log('[brandService] getSyncedCategoryIds - JSON parse error:', error);
+    }
+    return [];
+  },
+
+  /**
+   * Store synced category IDs in resend_api_key field as JSON with prefix
+   * Returns the payload to update the brand
+   */
+  setSyncedCategoryIds(categoryIds: number[]): { resend_api_key: string } {
+    if (categoryIds.length === 0) {
+      return { resend_api_key: "SYNC:NO_CATEGORIES" };
+    }
+    return { resend_api_key: `SYNC:${JSON.stringify(categoryIds)}` };
   },
 };

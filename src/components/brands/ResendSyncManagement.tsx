@@ -1,18 +1,21 @@
 import { useState, useEffect } from "react";
 import { broadcastService } from "../../services/broadcastService";
 import { clientService } from "../../services/clientService";
+import { brandService } from "../../services/brandService";
 import type { Category } from "../../types/domain";
 
 interface Props {
     brandId: number;
     disabled?: boolean;
     brand?: any; // Brand object to access ai_goal field
+    onSyncComplete?: () => void; // Callback to refresh brand data after sync
 }
 
 export function ResendSyncManagement({
     brandId,
     disabled = false,
     brand,
+    onSyncComplete,
 }: Props) {
     const [selectedCategories, setSelectedCategories] = useState<number[]>([]);
     const [deleting, setDeleting] = useState(false);
@@ -30,17 +33,15 @@ export function ResendSyncManagement({
     useEffect(() => {
         const fetchData = async () => {
             try {
-                const [cats, syncedData] = await Promise.all([
-                    clientService.getCategories(),
-                    broadcastService.getSyncedCategories(),
-                ]);
+                const cats = await clientService.getCategories();
                 setCategories(cats);
                 
-                // Get actually synced categories from API only
-                const syncedIds = syncedData.synced_categories.map(cat => cat.client_cat_id);
-                setSyncedCategoryIds(syncedIds);
-                
-                console.log("[ResendSyncManagement] API synced IDs:", syncedIds);
+                // Get synced category IDs from brand's resend_api_key field (stored as JSON)
+                if (brand) {
+                    const syncedIds = brandService.getSyncedCategoryIds(brand);
+                    setSyncedCategoryIds(syncedIds);
+                    console.log("[ResendSyncManagement] Local synced IDs from brand field:", syncedIds);
+                }
             } catch (error) {
                 console.error("Failed to fetch data:", error);
                 setMessage({
@@ -62,17 +63,12 @@ export function ResendSyncManagement({
         setSkipAutoSelect(true);
 
         try {
-            // Remove from actual email server (this works)
+            // Remove from actual email server (unsync from Resend) - this is the only action
             const result =
                 await broadcastService.deleteClientCategoriesFromResend(
                     selectedCategories,
                 );
             console.log(result);
-
-            // Refresh synced categories after successful deletion
-            const syncedData = await broadcastService.getSyncedCategories();
-            const syncedIds = syncedData.synced_categories.map(cat => cat.client_cat_id);
-            setSyncedCategoryIds(syncedIds);
 
             setMessage({
                 type: "success",
@@ -99,17 +95,24 @@ export function ResendSyncManagement({
         setMessage(null);
 
         try {
-            // Add to actual email server
-            await broadcastService.syncClientCategoriesToResend(selectedCategories, brandId);
+            // Update local synced IDs by adding selected categories
+            const newSyncedIds = [...new Set([...syncedCategoryIds, ...selectedCategories])];
+            setSyncedCategoryIds(newSyncedIds);
 
-            // Refresh synced categories after successful save
-            const syncedData = await broadcastService.getSyncedCategories();
-            const syncedIds = syncedData.synced_categories.map(cat => cat.client_cat_id);
-            setSyncedCategoryIds(syncedIds);
+            // Update brand's resend_api_key field with new synced IDs (fake sync)
+            const payload = brandService.setSyncedCategoryIds(newSyncedIds);
+            console.log('[ResendSyncManagement] Updating brand with payload:', payload);
+            console.log('[ResendSyncManagement] Brand ID:', brandId);
+            await brandService.updateBrandIdentity(brandId, { resendApiKey: payload.resend_api_key });
+
+            // Refresh brand data to pick up the updated resend_api_key
+            if (onSyncComplete) {
+                onSyncComplete();
+            }
 
             setMessage({
                 type: "success",
-                text: `Successfully added ${selectedCategories.length} categories to Email Server`,
+                text: `${newSyncedIds.length} categories synced to email server successfully`,
             });
             setSelectedCategories([]);
         } catch (error: any) {

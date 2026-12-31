@@ -51,20 +51,20 @@ function ClientDetailView({
     folder,
     clients,
     onBack,
-    // onAddClient, //merged addclient functionality into client import
+    onAddClient,
     onImport,
+    isImporting,
     onDeleteClient,
     onUpdateClient,
-    isImporting = false,
 }: {
     folder: Folder;
     clients: Client[];
     onBack: () => void;
     onAddClient: () => void;
     onImport: () => void;
+    isImporting: boolean;
     onDeleteClient: (id: number) => void;
-    onUpdateClient: (id: number, payload: ClientUpdatePayload) => Promise<void>;
-    isImporting?: boolean;
+    onUpdateClient: (id: number, edits: Partial<ClientUpdatePayload>) => void;
 }) {
     const { isImporting: isGlobalImporting, folderId: importFolderId } = useImportStore();
     const isFolderImporting = isGlobalImporting && importFolderId === folder.id;
@@ -516,14 +516,21 @@ function ClientDetailView({
                 <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
                     <div className="px-3 sm:px-5 py-4 flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between border-b border-gray-100">
                         <div className="flex items-center gap-3">
-                            <div
-                                className={`w-13 h-13 rounded-full flex items-center justify-center text-white font-bold text-sm ${emailsSentCount > 0 ? "bg-blue-600" : "bg-gray-300"}`}
-                            >
-                                {emailsSentCount}
+                            <div className="flex items-center gap-3">
+                                <div
+                                    className={`w-13 h-13 rounded-full flex items-center justify-center text-white font-bold text-sm ${emailsSentCount > 0 ? "bg-blue-600" : "bg-gray-300"}`}
+                                >
+                                    {emailsSentCount}
+                                </div>
+                                <div className="flex flex-col">
+                                    <span className="text-sm font-medium text-gray-700">
+                                        Emails Sent
+                                    </span>
+                                    <span className="text-xs text-gray-500">
+                                        {folder.name}
+                                    </span>
+                                </div>
                             </div>
-                            <span className="text-sm font-medium text-gray-700">
-                                Emails Sent
-                            </span>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
                             <div className="relative" ref={exportRef}>

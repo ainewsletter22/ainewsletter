@@ -283,6 +283,7 @@ export default function SendAINewsletterPage() {
   }, [brand?.id]);
 
   const closeModal = () => {
+    const wasReport = modal.type === "report";
     setModal({ type: "none" });
     // Refresh drafts when closing the composer modal to show latest updates
     setTimeout(() => {
@@ -290,6 +291,10 @@ export default function SendAINewsletterPage() {
         draftsTabRef.current.refresh();
       }
     }, 100);
+    // Navigate to dashboard when closing report modal
+    if (wasReport) {
+      navigate('/dashboard');
+    }
   };
 
   const handleCreateNewsletter = () => setModal({ type: "send_method" });

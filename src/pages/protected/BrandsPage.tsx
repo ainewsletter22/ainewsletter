@@ -58,7 +58,6 @@ interface Lookups {
 const BRAND_TABS: { key: BrandTab; label: string }[] = [
     { key: "edit", label: "Edit Brand" },
     { key: "usage", label: "Usage" },
-    { key: "billing", label: "Billing" },
 ];
 
 export default function BrandsPage() {
@@ -363,7 +362,9 @@ export default function BrandsPage() {
                     rawPrivacy.notifyEmail ?? rawPrivacy.notify_email ?? "",
             },
             sendingLimit: {
-                limitType: rawSendingLimit.sending_limit ?? "Unlimited",
+                limitType: (rawSendingLimit.sending_limit === 0 || rawSendingLimit.sending_limit === undefined || rawSendingLimit.sending_limit === null)
+                    ? "Unlimited"
+                    : "Monthly Limit",
                 emailsPerMonth:
                     rawSendingLimit.number_email_per_month ??
                     rawSendingLimit.emailsPerMonth ??
@@ -388,8 +389,14 @@ export default function BrandsPage() {
             const updated = await brandService.getBrand(id);
             console.log("[BrandsPage] Refreshed brand from API:", updated);
             console.log("[BrandsPage] newsletter_badge from API:", updated?.newsletter_badge);
+            console.log("[BrandsPage] resend_api_key from API:", (updated as any)?.resend_api_key);
+            console.log("[BrandsPage] resendApiKey from API:", updated?.resendApiKey);
             if (updated) {
                 const normalized = normalizeBrand(updated);
+
+                // Calculate emails used from campaigns and broadcasts
+                const emailsUsed = await brandService.calculateEmailsUsed(id);
+                normalized.sendingLimit.currentlyUsed = emailsUsed;
 
                 // Also load domains separately since brand API might not include them
                 try {
@@ -430,31 +437,39 @@ export default function BrandsPage() {
             // Fetch plan usage data to enrich brands with contact limits
             const usageData = await planUsageService.getPlanUsage();
 
-            // Fetch campaign and broadcast counts for each brand (to match Total Email Sent)
-            const emailCounts = await Promise.all(
+            // Fetch campaign and broadcast counts and total recipients for each brand
+            const emailData = await Promise.all(
                 data.map(async (brand) => {
                     try {
                         const [campaigns, broadcasts] = await Promise.all([
                             campaignService.getBrandCampaigns(brand.id),
                             broadcastService.getBrandBroadcasts(brand.id),
                         ]);
-                        return { brandId: brand.id, count: campaigns.length + broadcasts.length };
+                        const count = campaigns.length + broadcasts.length;
+                        const totalRecipients = campaigns.reduce((sum, c) => sum + (c.total_recipients || 0), 0) +
+                                                broadcasts.reduce((sum, b) => sum + (b.total_recipients || 0), 0);
+                        return { brandId: brand.id, count, totalRecipients };
                     } catch (error) {
                         console.error(`Failed to fetch emails for brand ${brand.id}:`, error);
-                        return { brandId: brand.id, count: 0 };
+                        return { brandId: brand.id, count: 0, totalRecipients: 0 };
                     }
                 })
             );
 
             const enrichedBrands = data.map(normalizeBrand).map((brand) => {
                 const brandUsage = usageData.brands.find(b => b.brand_id === brand.id);
-                const emailCount = emailCounts.find(ec => ec.brandId === brand.id)?.count ?? 0;
+                const emailCount = emailData.find(ec => ec.brandId === brand.id)?.count ?? 0;
+                const totalRecipients = emailData.find(ec => ec.brandId === brand.id)?.totalRecipients ?? 0;
                 return {
                     ...brand,
                     contactLimit: brandUsage?.contact_limit,
                     contactsUsed: brandUsage?.contact_limit === -1 ? 0 : usageData.usage.contacts,
                     contactLimitUnlimited: brandUsage?.contact_limit === -1,
                     sentNewslettersCount: emailCount,
+                    sendingLimit: {
+                        ...brand.sendingLimit,
+                        currentlyUsed: totalRecipients,
+                    },
                 };
             });
 
@@ -1035,25 +1050,37 @@ export default function BrandsPage() {
                                                     const payload: Record<
                                                         string,
                                                         any
-                                                    > = {
-                                                        sending_limit:
-                                                            limit.limitType,
-                                                    };
-                                                    if (limit.emailsPerMonth) {
-                                                        payload.number_email_per_month =
-                                                            limit.emailsPerMonth;
+                                                    > = {};
+                                                    if (limit.limitType === "Monthly Limit" && limit.emailsPerMonth) {
+                                                        payload.sending_limit = limit.emailsPerMonth;
+                                                        payload.number_email_per_month = limit.emailsPerMonth;
+                                                    } else if (limit.limitType === "Unlimited") {
+                                                        payload.sending_limit = 0;
                                                     }
                                                     if (limit.resetDay) {
                                                         payload.reset_day_id =
                                                             limit.resetDay;
                                                     }
-                                                    await brandService.updateSendingLimit(
+                                                    const updatedBrand = await brandService.updateSendingLimit(
                                                         activeBrand.id,
                                                         payload,
                                                     );
-                                                    await refreshActive(
-                                                        activeBrand.id,
-                                                    );
+                                                    console.log('[BrandsPage] Updated brand from updateSendingLimit:', updatedBrand);
+                                                    if (updatedBrand) {
+                                                        const normalized = normalizeBrand(updatedBrand);
+                                                        // Calculate emails used from campaigns and broadcasts
+                                                        const emailsUsed = await brandService.calculateEmailsUsed(activeBrand.id);
+                                                        normalized.sendingLimit.currentlyUsed = emailsUsed;
+                                                        setActiveBrand(normalized);
+                                                        // Update brands list
+                                                        setBrands((prev) =>
+                                                            prev.map((b) =>
+                                                                b.id === activeBrand.id
+                                                                    ? normalized
+                                                                    : b,
+                                                            ),
+                                                        );
+                                                    }
                                                     showToast("settings saved successfully!");
                                                 } catch (error) {
                                                     console.error(
@@ -1185,6 +1212,7 @@ export default function BrandsPage() {
                                         <ResendSyncSection
                                             brandId={activeBrand.id}
                                             brand={activeBrand}
+                                            onSyncComplete={() => refreshActive(activeBrand.id)}
                                         />
                                     </Accordion>
                                 </AccordionGroup>

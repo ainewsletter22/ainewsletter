@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useRef } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import ClientDetailView from "../../components/ClientDetailView";
 import FolderTable from "../../components/FolderTable";
 import AddFolderModal from "../../components/modal/AddFolderModal";
@@ -53,6 +53,7 @@ function mapSavedClient(c: SavedClientRecord): ManagedClient {
 
 export default function ManageClients() {
     const location = useLocation();
+    const navigate = useNavigate();
     const [folders, setFolders] = useState<Folder[]>([]);
     const [clients, setClients] = useState<ManagedClient[]>([]);
     const [selectedFolder, setSelectedFolder] = useState<Folder | null>(null);
@@ -63,6 +64,7 @@ export default function ManageClients() {
     const [importSource, setImportSource] = useState<ImportSource>(null);
     const [importCount, setImportCount] = useState(0);
     const [importData, setImportData] = useState<ParsedImportData | null>(null);
+    const [importFile, setImportFile] = useState<File | null>(null);
     const [folderError, setFolderError] = useState("");
     const [clientError, setClientError] = useState("");
     const [isImporting, setIsImporting] = useState(false);
@@ -70,6 +72,8 @@ export default function ManageClients() {
     const [selectedClientForModal, setSelectedClientForModal] = useState<any>(null);
     const [showClientDetailModal, setShowClientDetailModal] = useState(false);
     const [showImportProgress, setShowImportProgress] = useState(false);
+    const [backendJobId, setBackendJobId] = useState<number | null>(null);
+    const [_importFilename, setImportFilename] = useState<string>("");
     const pendingClientIdRef = useRef<number | null>(null);
     const pendingRestoreId = useRef<string | null>(
         sessionStorage.getItem("selectedFolderId"),
@@ -83,6 +87,71 @@ export default function ManageClients() {
     const confirmThen = (title: string, message: string, run: () => void) =>
     setPendingAction({ title, message, run });
     const { showToast, ToastNotification } = useToast();
+
+    // Backend import with progress polling
+    const startBackendImport = async (jobId: number, filename: string, categoryId: number) => {
+        setBackendJobId(jobId);
+        setImportFilename(filename);
+        setShowImportProgress(true);
+
+        // Initialize import in store
+        const { startImport } = useImportStore.getState();
+        startImport(0, categoryId); // Total will be updated from backend
+
+        // Start polling for progress
+        const pollInterval = setInterval(async () => {
+            try {
+                const response = await clientService.getImportJob(jobId);
+                const jobData = response.data;
+
+                if (!jobData) return;
+
+                // Update progress bar via store
+                const { updateProgress, updateCounts, completeImport, resetImport } = useImportStore.getState();
+                updateProgress(jobData.processed_rows);
+                updateCounts(jobData.skipped, jobData.failed, jobData.imported);
+
+                // Check if import is complete
+                if (jobData.status === 'completed' || jobData.status === 'cancelled' || !jobData.is_active) {
+                    clearInterval(pollInterval);
+                    setBackendJobId(null);
+
+                    if (jobData.status === 'cancelled') {
+                        resetImport();
+                        setShowImportProgress(false);
+                        showToast('Import was cancelled and imported clients were reversed');
+                    } else {
+                        // Import completed successfully
+                        completeImport(jobData.imported);
+                        handleImportSuccess(jobData.imported);
+                    }
+
+                    // Refresh clients in the folder
+                    fetchClients(categoryId);
+                }
+            } catch (error) {
+                console.error('Error polling import progress:', error);
+                clearInterval(pollInterval);
+            }
+        }, 1000); // Poll every second
+
+        // Store interval ID for cleanup if needed
+        return () => clearInterval(pollInterval);
+    };
+
+    // Cancel backend import
+    const handleCancelImport = async () => {
+        if (!backendJobId) return;
+
+        try {
+            await clientService.cancelImport(backendJobId);
+            const { cancelImport } = useImportStore.getState();
+            cancelImport();
+        } catch (error) {
+            console.error('Error cancelling import:', error);
+            showToast('Failed to cancel import', 'error');
+        }
+    };
 
 
     const fetchFolders = useCallback(async () => {
@@ -416,9 +485,10 @@ export default function ManageClients() {
         }
     };
 
-    const handleImportStep = (data: ParsedImportData, source: ImportSource) => {
+    const handleImportStep = (data: ParsedImportData, source: ImportSource, file?: File) => {
         setImportData(data);
         setImportSource(source);
+        if (file) setImportFile(file);
         setImportFlow("review");
     };
 
@@ -449,6 +519,25 @@ export default function ManageClients() {
     ) => {
         if (!selectedFolder) return;
 
+        // For file imports, use backend API
+        if (importSource === "file" && importFile) {
+            try {
+                const response = await clientService.importClients(importFile, selectedFolder.id);
+                if (response.data?.job_id) {
+                    startBackendImport(response.data.job_id, importFile.name, selectedFolder.id);
+                } else {
+                    throw new Error("Failed to start import");
+                }
+            } catch (error: any) {
+                console.error("Import error:", error);
+                const errorMessage = error?.response?.data?.message || error?.response?.data?.error || "Failed to upload file. Please try again.";
+                showToast(errorMessage, "error");
+                setIsImporting(false);
+            }
+            return;
+        }
+
+        // For paste/manual imports, use frontend batch import
         const { startImport, updateProgress, updateCounts, setStatus, completeImport, setError } = useImportStore.getState();
 
         let clients = buildClientPayloads(
@@ -587,6 +676,7 @@ export default function ManageClients() {
                     onBack={() => {
                         sessionStorage.removeItem("selectedFolderId");
                         setSelectedFolder(null);
+                        navigate('/dashboard');
                     }}
                     onAddClient={() => setShowAddClient(true)}
                     onImport={() => {
@@ -673,17 +763,19 @@ export default function ManageClients() {
                     error={clientError}
                 />
             )}
-            {importFlow === "file" && (
+            {importFlow === "file" && selectedFolder && (
                 <ImportStepFile
+                    categoryId={selectedFolder.id}
                     onClose={() => {
                         setImportFlow("idle");
                         setImportSource(null);
                         setImportData(null);
+                        setImportFile(null);
                         setIsImporting(false);
                     }}
-                    onSuccess={(data) => {
+                    onSuccess={(jobId, filename) => {
                         setIsImporting(false);
-                        handleImportStep(data, "file");
+                        startBackendImport(jobId, filename, selectedFolder.id);
                     }}
                 />
             )}
@@ -735,6 +827,7 @@ export default function ManageClients() {
             {showImportProgress && (
                 <ImportProgressModal
                     onClose={() => setShowImportProgress(false)}
+                    onCancel={handleCancelImport}
                     closeImportFlow={() => {
                         setImportFlow("idle");
                         setImportSource(null);
@@ -760,6 +853,7 @@ export default function ManageClients() {
                 onClose={() => {
                     setShowClientDetailModal(false);
                     setSelectedClientForModal(null);
+                    navigate('/dashboard');
                 }}
                 client={selectedClientForModal}
             />

@@ -5,9 +5,10 @@ import { ImportProgressBar } from '../ImportProgressBar';
 interface ImportProgressModalProps {
   onClose: () => void;
   closeImportFlow?: () => void;
+  onCancel?: () => void;
 }
 
-export function ImportProgressModal({ onClose, closeImportFlow }: ImportProgressModalProps) {
+export function ImportProgressModal({ onClose, closeImportFlow, onCancel }: ImportProgressModalProps) {
   const { status, setBackground, resetImport, cancelImport } = useImportStore();
 
   const handleClose = () => {
@@ -24,7 +25,12 @@ export function ImportProgressModal({ onClose, closeImportFlow }: ImportProgress
   };
 
   const handleCancel = () => {
-    cancelImport();
+    // Use backend cancel if provided, otherwise use store cancel
+    if (onCancel) {
+      onCancel();
+    } else {
+      cancelImport();
+    }
     if (closeImportFlow) closeImportFlow();
     onClose();
   };

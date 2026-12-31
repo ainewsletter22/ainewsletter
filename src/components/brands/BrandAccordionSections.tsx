@@ -1473,9 +1473,30 @@ export function FooterSettingsSection({
             <div className="grid grid-cols-1 lg:grid-cols-[0.9fr_0.9fr_1.2fr] gap-5 items-start">
                 {/* Unsubscribe information */}
                 <div>
-                    <label className="block text-sm font-bold text-gray-900 mb-2">
-                        Unsubscribe information
-                    </label>
+                    <div className="flex justify-between items-center mb-2">
+                        <label className="block text-sm font-bold text-gray-900">
+                            Unsubscribe information
+                        </label>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                editedFieldsRef.current.add("unsubscribeText");
+                                editedFieldsRef.current.add("companyName");
+                                editedFieldsRef.current.add("address");
+                                editedFieldsRef.current.add("cityStateZip");
+                                setValues((v) => ({
+                                    ...v,
+                                    unsubscribeText: "You are receiving this email because you opted in via our site.\n\nWant to change how you receive these emails?\nYou can unsubscribe from this list.",
+                                    companyName: "",
+                                    address: "",
+                                    cityStateZip: "",
+                                }));
+                            }}
+                            className="text-xs text-blue-600 hover:text-blue-700 font-medium"
+                        >
+                            Reset to default
+                        </button>
+                    </div>
                     <div className="rounded-2xl bg-gray-100 p-4">
                         <textarea
                             value={values.unsubscribeText ?? ""}
@@ -1643,12 +1664,14 @@ interface ResendSyncSectionProps {
     brandId: number;
     disabled?: boolean;
     brand?: any; // Brand object to access ai_goal field
+    onSyncComplete?: () => void;
 }
 
 export function ResendSyncSection({
     brandId,
     disabled = false,
     brand,
+    onSyncComplete,
 }: ResendSyncSectionProps) {
-    return <ResendSyncManagement brandId={brandId} disabled={disabled} brand={brand} />;
+    return <ResendSyncManagement brandId={brandId} disabled={disabled} brand={brand} onSyncComplete={onSyncComplete} />;
 }
